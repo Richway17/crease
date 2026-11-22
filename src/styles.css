@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #12161c;
+  --color-surface: #1c2430;
+  --color-fg: #f4efe4;
+  --color-muted: #9aa3b2;
+  --color-lamp: #e2b15a;
+  --color-line: color-mix(in oklab, #f4efe4 14%, transparent);
+  --color-shade: color-mix(in oklab, #f4efe4 58%, #3a342c);
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Outfit", system-ui, sans-serif;
+  --radius-sheet: 1.25rem;
+  --radius-cell: 0.25rem;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
+
+.crease-cell {
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.crease-reveal {
+  animation: crease-reveal 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes crease-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.crease-tools {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+}
+
+.crease-tools .thumb {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  width: calc(50% - 0.25rem);
+  border-radius: 999px;
+  background: var(--color-fg);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.crease-tools[data-tool="pin"] .thumb {
+  transform: translateX(100%);
+}
+
+.crease-tools button {
+  position: relative;
+  z-index: 1;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-fg);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.crease-tools[data-tool="pair"] button[data-tool="pair"],
+.crease-tools[data-tool="pin"] button[data-tool="pin"] {
+  color: var(--color-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crease-cell,
+  .crease-tools .thumb,
+  .crease-reveal {
+    transition: none !important;
+    animation: none !important;
+  }
+}
