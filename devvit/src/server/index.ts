@@ -33,7 +33,6 @@ async function dealSheet(date = utcToday()) {
     title: `Halfsheet No. ${puzzle.issue} · ${formatDay(date)}`,
     entry: "default",
     postData: { date },
-    flairText: flair,
     textFallback: { text: `Halfsheet No. ${puzzle.issue}. Today's folded sheet. Open it on new Reddit or in the app.` },
   });
   await redis.set(`dealt:${subredditName || "sub"}:${date}`, post.id);
@@ -67,7 +66,6 @@ async function submitPlayerSheet(sheet: StoredSheet) {
     title: postTitle(sheet.maker, sheet.date),
     entry: "default",
     postData: { kind: "player", sheet: sheet.id, date: sheet.date },
-    flairText: "Player sheet",
     // The maker typed the title and line, so the post goes up from their account (Devvit user-action rules).
     runAs: "USER",
     userGeneratedContent: { text: `${sheet.day.title}\n${sheet.day.line}` },
