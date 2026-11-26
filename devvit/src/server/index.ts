@@ -29,11 +29,11 @@ async function dealSheet(date = utcToday()) {
   const subredditName = context.subredditName ?? "";
   const flair = `No. ${puzzle.issue}`;
   const post = await reddit.submitCustomPost({
-    title: `Crease No. ${puzzle.issue} · ${formatDay(date)}`,
+    title: `Halfsheet No. ${puzzle.issue} · ${formatDay(date)}`,
     entry: "default",
     postData: { date },
     flairText: flair,
-    textFallback: { text: `Crease No. ${puzzle.issue}. Today's folded sheet. Open it on new Reddit or in the app.` },
+    textFallback: { text: `Halfsheet No. ${puzzle.issue}. Today's folded sheet. Open it on new Reddit or in the app.` },
   });
   await redis.set(`dealt:${subredditName || "sub"}:${date}`, post.id);
   // Post flair with the sheet number. Best effort: a subreddit can restrict flair.

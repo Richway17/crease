@@ -1,5 +1,5 @@
 {
-  "name": "crease",
+  "name": "halfsheet",
   "description": "A daily folded sheet. Match the window counts, then open it.",
   "private": true,
   "sideEffects": false,

@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "crease-daily",
+  "name": "halfsheet-daily",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -29,7 +29,7 @@
   "menu": {
     "items": [
       {
-        "label": "Post today's Crease",
+        "label": "Post today's Halfsheet",
         "description": "Deal today's folded sheet as a new post",
         "location": "subreddit",
         "forUserType": "moderator",

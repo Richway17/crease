@@ -317,7 +317,7 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
       <header className="flex items-center gap-3">
         <CreaseMark className="size-14 shrink-0" />
         <div className="min-w-0">
-          <h1 className="wordmark text-2xl leading-none text-fg">Crease</h1>
+          <h1 className="wordmark text-2xl leading-none text-fg">Halfsheet</h1>
           <p className="mt-1 text-sm font-semibold text-muted">{formatDay(today)}</p>
         </div>
         <div className="ml-auto text-right">

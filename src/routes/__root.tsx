@@ -1,7 +1,7 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "Crease";
+const APP_NAME = "Halfsheet";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -13,7 +13,6 @@ export const Route = createRootRoute({
       { name: "theme-color", content: "#12161c" },
       { property: "og:title", content: APP_NAME },
       { property: "og:description", content: "A daily folded sheet. Match the window counts, then open it." },
-      { property: "og:image", content: "/og.jpg" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [

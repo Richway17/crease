@@ -1,4 +1,4 @@
-# Crease
+# Halfsheet
 
 A daily folded sheet. Everyone gets the same paper. Match the window counts, and the sheet opens.
 
@@ -34,3 +34,5 @@ npm run build
 ## Stack
 
 React 19, TanStack Start, Tailwind. No account. On the web the save lives in the browser.
+
+Halfsheet was called Crease until 26 Nov 2026. Saves under the old key `crease-save-v2` still load. Code paths (`src/lib/crease`, `CreaseGame`) keep the old name internally.

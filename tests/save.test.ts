@@ -29,7 +29,7 @@ test("the newer save wins and journeys merge", () => {
 
 test("share text is three lines and spoils nothing", () => {
   const text = shareText("26 Nov 2026");
-  assert.equal(text, "Crease\n26 Nov 2026\nThe counts held.");
+  assert.equal(text, "Halfsheet\n26 Nov 2026\nThe counts held.");
   for (const day of DAYS) assert.ok(!text.includes(day.title) && !text.includes(day.line));
 });
 
@@ -43,4 +43,16 @@ test("the puzzle a player sees carries no cuts, pin, title or line", () => {
     assert.deepEqual(revealOf(day, [...targetOf(day)]), { title: day.title, line: day.line });
     assert.equal(revealOf(day, [...targetOf(day)].slice(1)), null);
   }
+});
+
+test("a save under the old Crease key still loads", async () => {
+  const store = new Map<string, string>();
+  (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  const { loadLocal, storeLocal, SAVE_KEY, LEGACY_SAVE_KEY } = await import("../src/lib/crease/save.ts");
+  store.set(LEGACY_SAVE_KEY, JSON.stringify({ version: 2, date: "2026-11-25", pairs: [], solved: true, streak: 1, lastSolved: "2026-11-25" }));
+  const s = loadLocal()!;
+  assert.equal(s.date, "2026-11-25");
+  storeLocal({ ...s, date: "2026-11-26" });
+  assert.equal(JSON.parse(store.get(SAVE_KEY)!).date, "2026-11-26");
+  assert.equal(loadLocal()!.date, "2026-11-26");
 });

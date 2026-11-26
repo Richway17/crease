@@ -61,7 +61,7 @@ function Splash() {
       <div className="splash-text">
         <div className="flex items-center gap-2">
           <CreaseMark className="size-8" />
-          <h1 className="wordmark text-3xl leading-none text-fg">Crease</h1>
+          <h1 className="wordmark text-3xl leading-none text-fg">Halfsheet</h1>
         </div>
         <p className="text-sm font-semibold text-muted">{p ? `No. ${p.issue} · ${formatDay(p.date)}` : "A daily folded sheet"}</p>
         <p className="text-base font-bold leading-snug text-fg">

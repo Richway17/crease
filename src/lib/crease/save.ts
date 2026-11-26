@@ -1,7 +1,9 @@
 import { previousDate } from "./engine.ts";
 import type { Reveal } from "./puzzle.ts";
 
-export const SAVE_KEY = "crease-save-v2";
+export const SAVE_KEY = "halfsheet-save-v2";
+/** The save key from when the game was called Crease. Read once, then carried forward. */
+export const LEGACY_SAVE_KEY = "crease-save-v2";
 
 /** Version 2 stays readable by the live site. `journey` and `reveal` are additive. */
 export type Save = {
@@ -62,7 +64,7 @@ export function parseSave(raw: unknown): Save | null {
 
 export function loadLocal(): Save | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
     return raw ? parseSave(JSON.parse(raw)) : null;
   } catch {
     return null;
@@ -99,5 +101,5 @@ export function newerSave(local: Save | null, remote: Save | null): Save | null 
 }
 
 export function shareText(dateLabel: string): string {
-  return `Crease\n${dateLabel}\nThe counts held.`;
+  return `Halfsheet\n${dateLabel}\nThe counts held.`;
 }
