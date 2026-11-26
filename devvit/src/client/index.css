@@ -9,10 +9,27 @@ body {
 .splash {
   display: flex;
   height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.75rem 1.25rem;
+}
+.splash-top {
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: 1.5rem;
-  padding: 1rem 1.25rem;
+}
+.splash-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.splash-links .crease-quiet {
+  min-height: 2.75rem;
+  max-width: 100%;
 }
 .splash-text {
   display: flex;

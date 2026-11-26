@@ -58,38 +58,35 @@ function Splash() {
   const solved = open.size > 0;
   return (
     <main className="splash">
-      <div className="splash-text">
-        <div className="flex items-center gap-2">
-          <CreaseMark className="size-8" />
-          <h1 className="wordmark text-3xl leading-none text-fg">Halfsheet</h1>
-        </div>
-        <p className="text-sm font-semibold text-muted">
-          {p ? (p.sheet ? `Player sheet · by u/${p.maker ?? "someone"}` : `No. ${p.issue} · ${formatDay(p.date)}`) : "A daily folded sheet"}
-        </p>
-        <p className="text-base font-bold leading-snug text-fg">
-          {solved ? "Your sheet is open." : p ? `${p.cuts} cuts. One is a pin. Match the counts and it opens.` : "Match the counts and it opens."}
-        </p>
-        <button type="button" className="crease-primary" onClick={(e) => requestExpandedMode(e.nativeEvent, "game")}>
-          {solved ? "See it again" : p?.sheet ? "Unfold this sheet" : "Unfold today's sheet"}
-        </button>
-        {today && today.opened > 0 ? (
-          <p className="text-xs font-semibold text-muted">
-            {today.opened === 1 ? "1 person has opened it" : `${today.opened} people have opened it`}
-            {p?.sheet ? "" : " today"}
+      <div className="splash-top">
+        <div className="splash-text">
+          <div className="flex items-center gap-2">
+            <CreaseMark className="size-8" />
+            <h1 className="wordmark text-3xl leading-none text-fg">Halfsheet</h1>
+          </div>
+          <p className="text-sm font-semibold text-muted">
+            {p ? (p.sheet ? `Player sheet · by u/${p.maker ?? "someone"}` : `No. ${p.issue} · ${formatDay(p.date)}`) : "A daily folded sheet"}
+            {today && today.opened > 0 ? ` · ${today.opened} opened` : ""}
           </p>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-x-4">
-          <button type="button" className="crease-quiet text-sm" onClick={(e) => requestExpandedMode(e.nativeEvent, "maker")}>
-            Make a sheet
+          <p className="text-base font-bold leading-snug text-fg">
+            {solved ? "Your sheet is open." : p ? `${p.cuts} cuts. One is a pin. Match the counts and it opens.` : "Match the counts and it opens."}
+          </p>
+          <button type="button" className="crease-primary" onClick={(e) => requestExpandedMode(e.nativeEvent, "game")}>
+            {solved ? "See it again" : p?.sheet ? "Unfold this sheet" : "Unfold today's sheet"}
           </button>
-          {today?.pick && !p?.sheet ? (
-            <button type="button" className="crease-quiet min-w-0 truncate text-sm" onClick={() => navigateTo(today.pick!.url)}>
-              From the sub: {today.pick.title} by u/{today.pick.maker}
-            </button>
-          ) : null}
         </div>
+        {p ? <MiniSheet puzzle={p} open={open} /> : null}
       </div>
-      {p ? <MiniSheet puzzle={p} open={open} /> : null}
+      <div className="splash-links">
+        <button type="button" className="crease-quiet shrink-0 text-sm" onClick={(e) => requestExpandedMode(e.nativeEvent, "maker")}>
+          Make a sheet
+        </button>
+        {today?.pick && !p?.sheet ? (
+          <button type="button" className="crease-quiet min-w-0 truncate text-sm" onClick={() => navigateTo(today.pick!.url)}>
+            From the sub: {today.pick.title} by u/{today.pick.maker}
+          </button>
+        ) : null}
+      </div>
     </main>
   );
 }
