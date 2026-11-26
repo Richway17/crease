@@ -68,6 +68,9 @@ async function submitPlayerSheet(sheet: StoredSheet) {
     entry: "default",
     postData: { kind: "player", sheet: sheet.id, date: sheet.date },
     flairText: "Player sheet",
+    // The maker typed the title and line, so the post goes up from their account (Devvit user-action rules).
+    runAs: "USER",
+    userGeneratedContent: { text: `${sheet.day.title}\n${sheet.day.line}` },
     textFallback: { text: `A Halfsheet drawn by u/${sheet.maker}. Open it on new Reddit or in the app.` },
   });
   await reddit
@@ -79,6 +82,7 @@ async function submitPlayerSheet(sheet: StoredSheet) {
   } catch (error) {
     console.error(`discussion comment failed: ${error}`);
   }
+  await redis.set(`postsheet:${post.id}`, sheet.id);
   return { id: post.id, url: post.url ?? `https://www.reddit.com/r/${subredditName}/comments/${post.id.replace(/^t3_/, "")}` };
 }
 
@@ -112,6 +116,7 @@ api.post("/reveal", async (c) => {
     if (reveal && context.userId) {
       const first = await redis.zAdd(`openers:sheet:${sheet.id}`, { member: context.userId, score: Date.now() });
       if (first) await redis.incrBy(`opened:sheet:${sheet.id}`, 1);
+      await redis.expire(`openers:sheet:${sheet.id}`, 60 * 60 * 24 * 30);
     }
     return c.json({ reveal });
   }
@@ -124,6 +129,7 @@ api.post("/reveal", async (c) => {
   if (user) {
     const first = await redis.zAdd(`openers:${date}`, { member: user, score: Date.now() });
     if (first) await redis.incrBy(`opened:${date}`, 1);
+    await redis.expire(`openers:${date}`, 60 * 60 * 24 * 30);
   }
   return c.json({ reveal });
 });
@@ -146,7 +152,10 @@ api.post("/save", async (c) => {
   if (!user) return c.json({ ok: false }, 200);
   const save = parseSave(await c.req.json().catch(() => null));
   if (!save) return c.json({ ok: false }, 400);
-  await redis.set(saveKeyFor(user, c.req.query("sheet")), JSON.stringify(save));
+  const key = saveKeyFor(user, c.req.query("sheet"));
+  await redis.set(key, JSON.stringify(save));
+  // Saves fall away after 30 days without play (Devvit data rules recommend auto-deletion).
+  await redis.expire(key, 60 * 60 * 24 * 30);
   return c.json({ ok: true });
 });
 
@@ -199,6 +208,17 @@ internal.post("/scheduler/daily-sheet", async (c) => {
   const done = await redis.get(`dealt:${context.subredditName ?? "sub"}:${date}`);
   if (!done) await dealSheet(date);
   return c.json({ status: "ok" });
+});
+
+// A deleted player-sheet post takes its picture, title and line with it.
+internal.post("/triggers/on-post-delete", async (c) => {
+  const body = await c.req.json<{ postId?: string }>().catch(() => ({}) as { postId?: string });
+  const postId = body.postId;
+  if (postId) {
+    const id = await redis.get(`postsheet:${postId}`);
+    if (id) await redis.del(`sheet:${id}`, `opened:sheet:${id}`, `openers:sheet:${id}`, `postsheet:${postId}`);
+  }
+  return c.json<TriggerResponse>({ status: "success" });
 });
 
 internal.post("/triggers/on-app-install", async (c) => {

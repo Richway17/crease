@@ -25,6 +25,7 @@
     "reddit": {
       "enable": true,
       "asUser": [
+        "SUBMIT_POST",
         "SUBSCRIBE_TO_SUBREDDIT"
       ]
     }
@@ -41,7 +42,8 @@
     ]
   },
   "triggers": {
-    "onAppInstall": "/internal/triggers/on-app-install"
+    "onAppInstall": "/internal/triggers/on-app-install",
+    "onPostDelete": "/internal/triggers/on-post-delete"
   },
   "scheduler": {
     "tasks": {

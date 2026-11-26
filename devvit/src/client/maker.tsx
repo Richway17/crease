@@ -1,10 +1,18 @@
 import { useMemo, useState, type CSSProperties } from "react";
-import { navigateTo } from "@devvit/web/client";
+import { context, navigateTo } from "@devvit/web/client";
 import { CreaseMark } from "@/components/crease/mark";
 import { countsOf, keyOf, mirrorOf, onOriginHalf, openingsFor, type Cell, type Fold } from "@/lib/crease/engine";
 import { MAKER_LIMITS, checkDraft, type Draft } from "@/lib/crease/maker";
 
 type Sent = { ok: true; url: string } | { ok: false; reason: string };
+
+function who(): { user?: string; sub?: string } {
+  try {
+    return { user: context.username, sub: context.subredditName };
+  } catch {
+    return {};
+  }
+}
 
 const parse = (key: string) => key.split(",").map(Number) as Cell;
 
@@ -25,6 +33,7 @@ export function Maker({ onBack }: { onBack?: () => void }) {
   const [sent, setSent] = useState<Sent | null>(null);
   const [note, setNote] = useState("");
 
+  const { user, sub } = who();
   const shape = { fold, cols, rows };
   const pairCells = pairs.map(parse);
   const pinCell = pin ? parse(pin) : null;
@@ -170,8 +179,11 @@ export function Maker({ onBack }: { onBack?: () => void }) {
         </div>
       ) : (
         <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium text-muted">
+            This posts to {sub ? `r/${sub}` : "the sub"} from your account{user ? ` (u/${user})` : ""}. Your username shows on the post. The title and line stay hidden until someone opens the sheet.
+          </p>
           <button type="button" className="crease-primary disabled:opacity-40" disabled={!ready || busy} onClick={post}>
-            {busy ? "Checking the counts…" : "Post this sheet"}
+            {busy ? "Checking the counts…" : user ? `Post as u/${user}` : "Post as me"}
           </button>
           {sent && !sent.ok ? <p className="text-sm font-semibold text-fg">{sent.reason}</p> : null}
         </div>
