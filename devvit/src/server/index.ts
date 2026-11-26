@@ -26,25 +26,26 @@ export const DISCUSSION = [
 ].join("\n");
 
 type FlairIds = { daily?: string; player?: string };
+const FLAIR_LOOK = {
+  daily: { backgroundColor: "#12161c", textColor: "light" as const },
+  player: { backgroundColor: "#f4efe4", textColor: "dark" as const },
+};
+
+/** Finds or makes a mod-only post flair template with exactly this text. */
+async function templateFor(text: string, kind: keyof FlairIds): Promise<string> {
+  const subredditName = context.subredditName ?? "";
+  const found = (await reddit.getPostFlairTemplates(subredditName)).find((t) => t.text === text);
+  if (found) return found.id;
+  return (await reddit.createPostFlairTemplate({ subredditName, text, modOnly: true, ...FLAIR_LOOK[kind] })).id;
+}
 
 /** Makes sure the sub has the two post flair templates the app uses. Silent when not allowed. */
 async function ensureFlairs(): Promise<FlairIds> {
-  const subredditName = context.subredditName ?? "";
   const ids: FlairIds = {};
   try {
-    const templates = await reddit.getPostFlairTemplates(subredditName);
-    const find = (test: (text: string) => boolean) => templates.find((t) => test(t.text))?.id;
-    ids.daily = find((t) => /^No\. ?\d*$/.test(t));
-    ids.player = find((t) => t === "Player sheet");
-    if (!ids.daily)
-      ids.daily = (
-        await reddit.createPostFlairTemplate({ subredditName, text: "No.", allowUserEdits: true, modOnly: true, backgroundColor: "#12161c", textColor: "light" })
-      ).id;
-    if (!ids.player)
-      ids.player = (
-        await reddit.createPostFlairTemplate({ subredditName, text: "Player sheet", modOnly: true, backgroundColor: "#f4efe4", textColor: "dark" })
-      ).id;
-    await redis.set(`flairs:${subredditName}`, JSON.stringify(ids));
+    ids.daily = await templateFor("No.", "daily");
+    ids.player = await templateFor("Player sheet", "player");
+    await redis.set(`flairs:${context.subredditName ?? ""}`, JSON.stringify(ids));
   } catch (error) {
     console.error(`flair templates unavailable: ${error}`);
   }
@@ -63,17 +64,21 @@ async function flairIds(): Promise<FlairIds> {
   return ensureFlairs();
 }
 
-/** Applies flair by template id, then by plain text, then gives up quietly. */
+/**
+ * Applies flair by template id. The daily template says "No." and the app (a moderator) writes the number in;
+ * if Reddit keeps the template's own text, an exact "No. N" template is used instead. Gives up quietly.
+ */
 async function applyFlair(postId: `t3_${string}`, kind: keyof FlairIds, text: string) {
   const subredditName = context.subredditName ?? "";
-  const id = (await flairIds())[kind];
   try {
+    const id = (await flairIds())[kind];
     if (!id) throw new Error("no template");
     await reddit.setPostFlair({ subredditName, postId, flairTemplateId: id, text });
-  } catch (first) {
-    await reddit
-      .setPostFlair({ subredditName, postId, text, ...(kind === "daily" ? { backgroundColor: "#12161c", textColor: "light" as const } : { backgroundColor: "#f4efe4", textColor: "dark" as const }) })
-      .catch((error) => console.error(`flair failed: ${first}; ${error}`));
+    const shown = (await reddit.getPostById(postId)).flair?.text;
+    if (shown !== text) await reddit.setPostFlair({ subredditName, postId, flairTemplateId: await templateFor(text, kind), text });
+    console.log(`flair ${postId}: ${shown === text ? text : `${text} (exact template)`}`);
+  } catch (error) {
+    console.error(`flair failed: ${error}`);
   }
 }
 
