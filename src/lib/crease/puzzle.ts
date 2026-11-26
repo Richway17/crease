@@ -9,6 +9,9 @@ export type Puzzle = {
   rows: number;
   need: Counts;
   cuts: number;
+  /** Player-made sheets only: the post's sheet id and who drew it. */
+  sheet?: string;
+  maker?: string;
 };
 
 /** What the sheet gives back once the counts hold. */

@@ -7,6 +7,7 @@ import { DAYS } from "../../../src/lib/crease/days.ts";
 import { formatDay, utcToday } from "../../../src/lib/crease/engine.ts";
 import { dayFor, puzzleOf, revealOf } from "../../../src/lib/crease/puzzle.ts";
 import { parseSave, type Save } from "../../../src/lib/crease/save.ts";
+import { SHEET_ID, makeSheet, parseStored, playerPuzzle, playerReveal, postTitle, type StoredSheet } from "./player.ts";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -50,9 +51,51 @@ async function dealSheet(date = utcToday()) {
   return post;
 }
 
+/** The sheet id when this post is a player-made sheet. */
+function postSheet(): string | null {
+  const data = context.postData as { kind?: unknown; sheet?: unknown } | undefined;
+  return data?.kind === "player" && typeof data.sheet === "string" && SHEET_ID.test(data.sheet) ? data.sheet : null;
+}
+
+async function loadSheet(id: string | null): Promise<StoredSheet | null> {
+  return id && SHEET_ID.test(id) ? parseStored(await redis.get(`sheet:${id}`)) : null;
+}
+
+async function submitPlayerSheet(sheet: StoredSheet) {
+  const subredditName = context.subredditName ?? "";
+  const post = await reddit.submitCustomPost({
+    title: postTitle(sheet.maker, sheet.date),
+    entry: "default",
+    postData: { kind: "player", sheet: sheet.id, date: sheet.date },
+    flairText: "Player sheet",
+    textFallback: { text: `A Halfsheet drawn by u/${sheet.maker}. Open it on new Reddit or in the app.` },
+  });
+  await reddit
+    .setPostFlair({ subredditName, postId: post.id, text: "Player sheet", backgroundColor: "#f4efe4", textColor: "dark" })
+    .catch((error) => console.error(`flair failed: ${error}`));
+  try {
+    const comment = await reddit.submitComment({ id: post.id, text: `Drawn by u/${sheet.maker}.\n\n${DISCUSSION}`, runAs: "APP" });
+    await comment.distinguish(true);
+  } catch (error) {
+    console.error(`discussion comment failed: ${error}`);
+  }
+  return { id: post.id, url: post.url ?? `https://www.reddit.com/r/${subredditName}/comments/${post.id.replace(/^t3_/, "")}` };
+}
+
+function saveKeyFor(user: string, sheet: string | undefined | null) {
+  return sheet && SHEET_ID.test(sheet) ? `save:${user}:sheet:${sheet}` : `save:${user}`;
+}
+
 const api = new Hono();
 
 api.get("/today", async (c) => {
+  const id = postSheet();
+  if (id) {
+    const sheet = await loadSheet(id);
+    if (!sheet) return c.json({ error: "missing sheet" }, 404);
+    const opened = Number((await redis.get(`opened:sheet:${id}`)) ?? 0);
+    return c.json({ puzzle: playerPuzzle(sheet), opened, username: context.username ?? null });
+  }
   const date = postDate();
   const puzzle = puzzleOf(dayFor(DAYS, date), date);
   const opened = Number((await redis.get(`opened:${date}`)) ?? 0);
@@ -60,7 +103,18 @@ api.get("/today", async (c) => {
 });
 
 api.post("/reveal", async (c) => {
-  const body = await c.req.json<{ date?: string; open?: unknown }>().catch(() => ({}) as { date?: string; open?: unknown });
+  const body = await c.req.json<{ date?: string; open?: unknown; sheet?: string }>().catch(() => ({}) as { date?: string; open?: unknown; sheet?: string });
+  if (body.sheet !== undefined) {
+    const sheet = await loadSheet(typeof body.sheet === "string" ? body.sheet : null);
+    if (!sheet) return c.json({ reveal: null }, 404);
+    const open = Array.isArray(body.open) ? body.open.filter((k): k is string => typeof k === "string").slice(0, 400) : [];
+    const reveal = playerReveal(sheet, open);
+    if (reveal && context.userId) {
+      const first = await redis.zAdd(`openers:sheet:${sheet.id}`, { member: context.userId, score: Date.now() });
+      if (first) await redis.incrBy(`opened:sheet:${sheet.id}`, 1);
+    }
+    return c.json({ reveal });
+  }
   const date = typeof body.date === "string" && ISO.test(body.date) && body.date <= utcToday() ? body.date : null;
   const open = Array.isArray(body.open) ? body.open.filter((k): k is string => typeof k === "string").slice(0, 400) : [];
   if (!date) return c.json({ reveal: null }, 400);
@@ -77,7 +131,7 @@ api.post("/reveal", async (c) => {
 api.get("/save", async (c) => {
   const user = context.userId;
   if (!user) return c.json({ save: null });
-  const raw = await redis.get(`save:${user}`);
+  const raw = await redis.get(saveKeyFor(user, c.req.query("sheet")));
   let save: Save | null = null;
   try {
     save = raw ? parseSave(JSON.parse(raw)) : null;
@@ -92,8 +146,29 @@ api.post("/save", async (c) => {
   if (!user) return c.json({ ok: false }, 200);
   const save = parseSave(await c.req.json().catch(() => null));
   if (!save) return c.json({ ok: false }, 400);
-  await redis.set(`save:${user}`, JSON.stringify(save));
+  await redis.set(saveKeyFor(user, c.req.query("sheet")), JSON.stringify(save));
   return c.json({ ok: true });
+});
+
+api.post("/sheets", async (c) => {
+  const draft = await c.req.json().catch(() => null);
+  const result = await makeSheet(
+    {
+      bump: (key, by) => redis.incrBy(key, by),
+      expire: async (key, seconds) => {
+        await redis.expire(key, seconds);
+      },
+      put: async (sheet) => {
+        await redis.set(`sheet:${sheet.id}`, JSON.stringify(sheet));
+      },
+      submit: submitPlayerSheet,
+    },
+    { userId: context.userId, username: context.username },
+    draft,
+    utcToday(),
+    () => (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)).slice(0, 16),
+  );
+  return c.json(result, 200);
 });
 
 api.post("/join", async (c) => {

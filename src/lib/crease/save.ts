@@ -62,18 +62,18 @@ export function parseSave(raw: unknown): Save | null {
   };
 }
 
-export function loadLocal(): Save | null {
+export function loadLocal(key = SAVE_KEY): Save | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
+    const raw = localStorage.getItem(key) ?? (key === SAVE_KEY ? localStorage.getItem(LEGACY_SAVE_KEY) : null);
     return raw ? parseSave(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
 }
 
-export function storeLocal(save: Save): void {
+export function storeLocal(save: Save, key = SAVE_KEY): void {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    localStorage.setItem(key, JSON.stringify(save));
   } catch {
     // Private mode or a full disk: play on without a save.
   }

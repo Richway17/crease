@@ -54,3 +54,107 @@ body {
     display: none;
   }
 }
+
+/* ---------- the sheet maker ---------- */
+.maker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.maker-label {
+  width: 3.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.maker-chip {
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  color: var(--color-fg);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.maker-chip[aria-pressed="true"] {
+  background: var(--color-fg);
+  color: var(--color-bg);
+  border-color: var(--color-fg);
+}
+.maker-chip:disabled {
+  opacity: 0.3;
+}
+.maker-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.9rem;
+  rotate: -0.6deg;
+}
+.maker-top,
+.maker-paper {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+}
+.maker-top {
+  padding: 0 0.55rem 0.4rem;
+}
+.maker-paper {
+  position: relative;
+  padding: 0.55rem;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--color-fg) 50%, var(--color-shade) 50%);
+  box-shadow: 0 18px 30px -14px color-mix(in oklab, black 75%, transparent);
+}
+.maker-paper[data-fold="horizontal"] {
+  background: linear-gradient(180deg, var(--color-fg) 50%, var(--color-shade) 50%);
+}
+.maker-crease {
+  position: absolute;
+  background: var(--color-lamp);
+  pointer-events: none;
+}
+.maker-crease[data-fold="vertical"] {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.maker-crease[data-fold="horizontal"] {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.maker-side {
+  display: grid;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  align-items: center;
+  padding: 0.55rem 0;
+}
+.maker-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.maker-field .maker-label {
+  width: auto;
+}
+.maker-field input {
+  height: 3rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-fg);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.maker-field input.maker-line {
+  font-family: var(--font-display);
+}
+.maker-field input::placeholder {
+  color: var(--color-muted);
+}

@@ -22,7 +22,36 @@ function subredditName(): string | undefined {
 }
 
 /** Reddit build: the server holds the answer key and keeps each player's save in Redis. */
-export const redditHost: CreaseHost = {
+export function hostFor(puzzle: Puzzle, make?: () => void): CreaseHost {
+  const sheet = puzzle.sheet;
+  const saveUrl = sheet ? `/api/save?sheet=${encodeURIComponent(sheet)}` : "/api/save";
+  return {
+    ...redditHost,
+    async reveal(date, open) {
+      const res = await fetch("/api/reveal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sheet ? { date, open, sheet } : { date, open }),
+      });
+      if (!res.ok) return null;
+      return ((await res.json()) as { reveal: { title: string; line: string } | null }).reveal;
+    },
+    async loadRemote() {
+      const res = await fetch(saveUrl);
+      if (!res.ok) return null;
+      return ((await res.json()) as { save: Save | null }).save;
+    },
+    saveRemote(save) {
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => {
+        void fetch(saveUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(save) }).catch(() => undefined);
+      }, 600);
+    },
+    make,
+  };
+}
+
+const redditHost: CreaseHost = {
   async reveal(date, open) {
     const res = await fetch("/api/reveal", {
       method: "POST",

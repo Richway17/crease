@@ -39,7 +39,7 @@ function Splash() {
     fetchToday()
       .then((t) => {
         setToday(t);
-        const save = loadLocal();
+        const save = loadLocal(t.puzzle.sheet ? `halfsheet-sheet-${t.puzzle.sheet}` : undefined);
         if (save && save.date === t.puzzle.date && save.solved) {
           const lit = new Set<string>();
           for (const key of save.pairs) {
@@ -63,16 +63,24 @@ function Splash() {
           <CreaseMark className="size-8" />
           <h1 className="wordmark text-3xl leading-none text-fg">Halfsheet</h1>
         </div>
-        <p className="text-sm font-semibold text-muted">{p ? `No. ${p.issue} · ${formatDay(p.date)}` : "A daily folded sheet"}</p>
+        <p className="text-sm font-semibold text-muted">
+          {p ? (p.sheet ? `Player sheet · by u/${p.maker ?? "someone"}` : `No. ${p.issue} · ${formatDay(p.date)}`) : "A daily folded sheet"}
+        </p>
         <p className="text-base font-bold leading-snug text-fg">
           {solved ? "Your sheet is open." : p ? `${p.cuts} cuts. One is a pin. Match the counts and it opens.` : "Match the counts and it opens."}
         </p>
         <button type="button" className="crease-primary" onClick={(e) => requestExpandedMode(e.nativeEvent, "game")}>
-          {solved ? "See it again" : "Unfold today's sheet"}
+          {solved ? "See it again" : p?.sheet ? "Unfold this sheet" : "Unfold today's sheet"}
         </button>
         {today && today.opened > 0 ? (
-          <p className="text-xs font-semibold text-muted">{today.opened === 1 ? "1 person has opened it today" : `${today.opened} people have opened it today`}</p>
+          <p className="text-xs font-semibold text-muted">
+            {today.opened === 1 ? "1 person has opened it" : `${today.opened} people have opened it`}
+            {p?.sheet ? "" : " today"}
+          </p>
         ) : null}
+        <button type="button" className="crease-quiet -mt-1 text-sm" onClick={(e) => requestExpandedMode(e.nativeEvent, "maker")}>
+          Make a sheet
+        </button>
       </div>
       {p ? <MiniSheet puzzle={p} open={open} /> : null}
     </main>
