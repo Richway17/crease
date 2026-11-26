@@ -1,3 +1,4 @@
+import { context } from "@devvit/web/client";
 import type { CreaseHost } from "@/components/crease/crease-game";
 import type { Puzzle } from "@/lib/crease/puzzle";
 import type { Save } from "@/lib/crease/save";
@@ -11,6 +12,14 @@ export async function fetchToday(): Promise<Today> {
 }
 
 let pending: number | undefined;
+
+function subredditName(): string | undefined {
+  try {
+    return context.subredditName;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Reddit build: the server holds the answer key and keeps each player's save in Redis. */
 export const redditHost: CreaseHost = {
@@ -35,4 +44,12 @@ export const redditHost: CreaseHost = {
     }, 600);
   },
   commentPrompt: "Tell the comments what the line means to you. Leave the cuts out.",
+  join: {
+    label: subredditName() ? `Join r/${subredditName()} for tomorrow's sheet` : "Join for tomorrow's sheet",
+    done: "You're in. A new sheet comes at midnight UTC.",
+    async action() {
+      const res = await fetch("/api/join", { method: "POST" });
+      return res.ok && ((await res.json()) as { ok: boolean }).ok;
+    },
+  },
 };

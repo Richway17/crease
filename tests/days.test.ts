@@ -64,7 +64,8 @@ for (const day of DAYS) {
     assert.ok(countsMatch(countsOf(day, targetOf(day)), countsOf(day, targetOf(day))));
   });
   test(`${day.title} is well formed`, () => {
-    assert.ok(day.cols % 2 === 0 && day.rows % 2 === 0, "even grid so the crease sits between cells");
+    assert.ok(day.fold === "vertical" ? day.cols % 2 === 0 : day.rows % 2 === 0, "the crease sits between cells");
+    assert.ok(day.cols <= 6, "at most 6 columns so phone windows stay at least 44 px");
     const vertical = day.fold === "vertical";
     for (const [c, r] of day.pairs) {
       assert.ok(vertical ? c < day.cols / 2 : r < day.rows / 2, "pairs sit on the near layer");
@@ -88,4 +89,19 @@ test("day rollover, issue number and dates are UTC", () => {
   assert.equal(previousDate("2027-01-01"), "2026-12-31");
   assert.equal(formatDay("2026-12-08"), "8 Dec");
   assert.equal(issueNumber("2027-03-29"), 128); // across DST in other zones, still whole days
+});
+
+test("every date from 27 Nov 2026 to 5 Jan 2027 gets a different sheet", () => {
+  const seen = new Set<string>();
+  for (let t = Date.parse("2026-11-27T00:00:00Z"); t <= Date.parse("2027-01-05T00:00:00Z"); t += 86_400_000) {
+    const day = DAYS[dayIndex(new Date(t).toISOString().slice(0, 10), DAYS.length)]!;
+    assert.ok(!seen.has(day.title), `${day.title} repeats`);
+    seen.add(day.title);
+  }
+  assert.ok(DAYS.length >= 45);
+});
+
+test("no two sheets draw the same picture", () => {
+  const pics = DAYS.map((d) => `${d.fold}${d.cols}x${d.rows}:${[...targetOf(d)].sort().join(" ")}`);
+  assert.equal(new Set(pics).size, pics.length);
 });

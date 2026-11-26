@@ -22,6 +22,8 @@ export type CreaseHost = {
   saveRemote?: (save: Save) => void;
   /** Shown under the result on Reddit, where the comments sit right below the post. */
   commentPrompt?: string;
+  /** A quiet way to follow the daily sheet, offered only after a solve. */
+  join?: { label: string; done: string; action: () => Promise<boolean> };
 };
 
 function parseCell(key: string): Cell {
@@ -103,12 +105,16 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
   const [rules, setRules] = useState(false);
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState<"" | "copied" | "manual">("");
+  const [taught, setTaught] = useState(true);
+  const [pulse, setPulse] = useState<string | null>(null);
+  const [joined, setJoined] = useState<"" | "busy" | "yes">("");
   const hostRef = useRef(host);
   hostRef.current = host;
 
   function apply(saved: Save | null) {
     if (!saved) return;
     setJourney(saved.journey ?? []);
+    setTaught(saved.taught === true);
     setLegacy({ given: saved.given, pinGiven: saved.pinGiven, hints: saved.hints });
     if (saved.date !== today) return;
     const pairsOk = saved.pairs.filter((key) => inGrid(puzzle, key) && onOriginHalf(puzzle, ...parseCell(key)));
@@ -119,7 +125,10 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
   }
 
   useEffect(() => {
-    apply(loadLocal());
+    const local = loadLocal();
+    // A brand-new player has no save at all; they get the first-cut pulse once.
+    setTaught(local ? local.taught === true : false);
+    apply(local);
     setReady(true);
     let live = true;
     hostRef.current
@@ -152,6 +161,7 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
       lastSolved,
       journey,
       reveal,
+      taught,
     };
     // `streak` stays in the save so the older build can still read it.
     let n = 0;
@@ -159,7 +169,7 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
     save.streak = n;
     storeLocal(save);
     hostRef.current.saveRemote?.(save);
-  }, [ready, today, pairs, pin, solved, journey, reveal, legacy, lastSolved]);
+  }, [ready, today, pairs, pin, solved, journey, reveal, legacy, lastSolved, taught]);
 
   const made = openingsFor(puzzle, pairs.map(parseCell), pin ? parseCell(pin) : null);
   const have = countsOf(puzzle, made);
@@ -219,8 +229,15 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
       return;
     }
     setPin((current) => (current === key || current === mirrorKey ? null : current));
+    const adding = !pairs.includes(key);
     setPairs((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
     setNote("");
+    // First sheet only: the mirrored window answers the first cut with a soft pulse.
+    if (adding && !taught) {
+      setTaught(true);
+      setPulse(mirrorKey);
+      window.setTimeout(() => setPulse(null), 1400);
+    }
   }
 
   function reset() {
@@ -267,6 +284,7 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
         onClick={() => tap(col, row)}
         className="crease-cell"
         data-state={state}
+        data-pulse={pulse === key ? "true" : undefined}
         style={style}
       >
         <span className="crease-window" />
@@ -363,6 +381,20 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
           <pre className="crease-share" aria-label="Result to share">{share}</pre>
           {copied === "manual" ? <p className="text-sm font-medium text-muted">Copying is blocked here. Select the three lines above.</p> : null}
           {host.commentPrompt ? <p className="text-sm font-semibold text-fg">{host.commentPrompt}</p> : null}
+          {host.join ? (
+            <button
+              type="button"
+              className="crease-quiet"
+              disabled={joined !== ""}
+              onClick={async () => {
+                setJoined("busy");
+                const ok = await host.join!.action().catch(() => false);
+                setJoined(ok ? "yes" : "");
+              }}
+            >
+              {joined === "yes" ? host.join.done : host.join.label}
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="crease-tools" data-tool={tool}>

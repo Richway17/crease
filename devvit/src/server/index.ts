@@ -16,15 +16,37 @@ function postDate(): string {
   return typeof date === "string" && ISO.test(date) && date <= utcToday() ? date : utcToday();
 }
 
+export const DISCUSSION = [
+  "**Talk about the line, not the cuts.**",
+  "",
+  "When the counts hold, the sheet opens and one line is set on the paper. What does it make you think of? Where have you seen it?",
+  "",
+  "Please leave cuts, pins and counts out of this thread so everyone can open the sheet themselves.",
+].join("\n");
+
 async function dealSheet(date = utcToday()) {
   const puzzle = puzzleOf(dayFor(DAYS, date), date);
+  const subredditName = context.subredditName ?? "";
+  const flair = `No. ${puzzle.issue}`;
   const post = await reddit.submitCustomPost({
     title: `Crease No. ${puzzle.issue} · ${formatDay(date)}`,
     entry: "default",
     postData: { date },
+    flairText: flair,
     textFallback: { text: `Crease No. ${puzzle.issue}. Today's folded sheet. Open it on new Reddit or in the app.` },
   });
-  await redis.set(`dealt:${context.subredditName ?? "sub"}:${date}`, post.id);
+  await redis.set(`dealt:${subredditName || "sub"}:${date}`, post.id);
+  // Post flair with the sheet number. Best effort: a subreddit can restrict flair.
+  await reddit
+    .setPostFlair({ subredditName, postId: post.id, text: flair, backgroundColor: "#12161c", textColor: "light" })
+    .catch((error) => console.error(`flair failed: ${error}`));
+  // A pinned thread about the line, never the cuts.
+  try {
+    const comment = await reddit.submitComment({ id: post.id, text: DISCUSSION, runAs: "APP" });
+    await comment.distinguish(true);
+  } catch (error) {
+    console.error(`discussion comment failed: ${error}`);
+  }
   return post;
 }
 
@@ -72,6 +94,17 @@ api.post("/save", async (c) => {
   if (!save) return c.json({ ok: false }, 400);
   await redis.set(`save:${user}`, JSON.stringify(save));
   return c.json({ ok: true });
+});
+
+api.post("/join", async (c) => {
+  if (!context.userId) return c.json({ ok: false }, 401);
+  try {
+    await reddit.subscribeToCurrentSubreddit();
+    return c.json({ ok: true });
+  } catch (error) {
+    console.error(`join failed: ${error}`);
+    return c.json({ ok: false }, 200);
+  }
 });
 
 const internal = new Hono();

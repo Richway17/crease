@@ -17,6 +17,8 @@ export type Save = {
   lastSolved: string | null;
   journey?: string[];
   reveal?: Reveal | null;
+  /** The first-cut pulse has been shown. */
+  taught?: boolean;
 };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,6 +56,7 @@ export function parseSave(raw: unknown): Save | null {
       s.reveal && typeof s.reveal.title === "string" && typeof s.reveal.line === "string"
         ? { title: s.reveal.title, line: s.reveal.line }
         : null,
+    taught: s.taught === true || journey.length > 0,
   };
 }
 
@@ -92,7 +95,7 @@ export function newerSave(local: Save | null, remote: Save | null): Save | null 
   if (!remote) return local;
   const journey = [...new Set([...(local.journey ?? []), ...(remote.journey ?? [])])].sort();
   const base = remote.date > local.date ? remote : local.date > remote.date ? local : remote.solved || !local.solved ? remote : local;
-  return { ...base, journey };
+  return { ...base, journey, taught: Boolean(local.taught || remote.taught) };
 }
 
 export function shareText(dateLabel: string): string {

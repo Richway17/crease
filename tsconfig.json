@@ -10,6 +10,7 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "strict": true,
+    "resolveJsonModule": true,
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
@@ -27,6 +28,7 @@
   },
   "include": [
     "src",
-    "tests"
+    "tests",
+    "scripts"
   ]
 }
