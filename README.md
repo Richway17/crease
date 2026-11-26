@@ -1,32 +1,36 @@
 # Crease
 
-A daily folded sheet. Everyone gets the same paper. Match the window counts, then open it.
+A daily folded sheet. Everyone gets the same paper. Match the window counts, and the sheet opens.
 
-The sheet is folded once, down the middle. A pair cut lands on both layers. One pin does not. The counts along the edge are the only clues. When they match, the sheet opens and the picture is yours.
+The sheet is folded once, down the middle. A pair cut lands on both layers. One pin does not. The counts along the edge are the only clues. When they hold, the far half turns over and the picture is yours, with one line set on the paper.
 
-A new sheet is dealt at midnight UTC. Progress stays on this device.
+A new sheet is dealt at midnight UTC.
 
 ## Play
 
 1. Choose **Pair cut** or **Pin**.
-2. Tap the paper. Pair cuts sit on the near layer and mirror across the crease. The pin does not.
-3. Watch the row and column counts. They have to match the numbers printed beside the sheet.
-4. Open it. The title and one line are the reward.
-5. Copy the result. It does not spoil the picture.
+2. Tap the paper. Pair cuts sit on the top layer and mirror across the crease. The pin does not.
+3. Watch the row and column counts. A count turns paper-white when it holds.
+4. When every count holds, the sheet opens by itself.
+5. Copy the result. It is three lines and spoils nothing.
 
-Twelve sheets are authored. The first is a small flame. Later ones are larger.
+Each solved day becomes a closed slip in the stack of the last seven.
 
-Do not read `src/lib/crease/days.ts` before you play. That file is the answer key.
+Twelve sheets are authored. Do not read `src/lib/crease/days.ts` before you play. That file is the answer key. The tests in `tests/` prove every sheet has exactly one answer.
 
 ## Run it
 
 ```bash
 npm install
-npm run dev
+npm run dev     # http://localhost:8080
+npm test        # solver + save tests
+npm run build
 ```
 
-Then open the local site. `npm run build` makes the production build.
+## On Reddit
+
+`devvit/` wraps the same game as a Devvit Web app: an inline card in the feed, the game in the expanded view, the answer key kept on the server, and each player's save and journey kept in Redis. See `devvit/README.md`.
 
 ## Stack
 
-React 19, TanStack Start, Tailwind. No account. The daily save lives in the browser.
+React 19, TanStack Start, Tailwind. No account. On the web the save lives in the browser.

@@ -1,0 +1,7 @@
+@import "../../../src/styles.css";
+@source "../../../src/components/crease";
+
+html,
+body {
+  height: 100%;
+}

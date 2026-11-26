@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "customConditions": ["browser"],
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node", "vite/client"],
+    "paths": { "@/*": ["../src/*"], "react": ["./node_modules/@types/react"], "react/*": ["./node_modules/@types/react/*"], "lucide-react": ["../node_modules/lucide-react"] }
+  },
+  "include": ["src/client", "../src/components/crease", "../src/lib/crease"],
+  "exclude": ["../src/lib/crease/use-utc-day.ts"]
+}
