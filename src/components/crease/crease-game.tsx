@@ -1,101 +1,141 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { CreaseMark } from "@/components/crease/mark";
-import { DAYS } from "@/lib/crease/days";
 import {
   countsMatch,
   countsOf,
-  dayIndex,
   formatDay,
-  issueNumber,
   keyOf,
   mirrorOf,
   onOriginHalf,
   openingsFor,
-  parOf,
   previousDate,
-  targetOf,
-  utcToday,
   type Cell,
-  type Day,
 } from "@/lib/crease/engine";
+import type { Puzzle, Reveal } from "@/lib/crease/puzzle";
+import { loadLocal, newerSave, shareText, storeLocal, type Save } from "@/lib/crease/save";
 
-type Save = {
-  version: 2;
-  date: string;
-  pairs: string[];
-  pin: string | null;
-  given: string[];
-  pinGiven: boolean;
-  hints: number;
-  solved: boolean;
-  streak: number;
-  lastSolved: string | null;
+/** Where the reward and the save live. The web build answers locally; the Reddit build asks its server. */
+export type CreaseHost = {
+  reveal: (date: string, open: string[]) => Promise<Reveal | null>;
+  loadRemote?: () => Promise<Save | null>;
+  saveRemote?: (save: Save) => void;
+  /** Shown under the result on Reddit, where the comments sit right below the post. */
+  commentPrompt?: string;
 };
-
-const SAVE_KEY = "crease-save-v2";
-
-function loadSave(): Save | null {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Save;
-    return parsed.version === 2 ? parsed : null;
-  } catch {
-    return null;
-  }
-}
 
 function parseCell(key: string): Cell {
   const [col, row] = key.split(",").map(Number);
   return [col ?? 0, row ?? 0];
 }
 
-function Clue({ have, need }: { have: number; need: number }) {
+function inGrid(puzzle: Puzzle, key: string): boolean {
+  const [col, row] = parseCell(key);
+  return Number.isInteger(col) && Number.isInteger(row) && col >= 0 && row >= 0 && col < puzzle.cols && row < puzzle.rows;
+}
+
+function Clue({ have, need, style }: { have: number; need: number; style: CSSProperties }) {
   const met = have === need;
-  const tone = met ? "text-fg" : have > need ? "text-fg" : "text-muted";
   return (
-    <span className={`text-center text-xs font-medium tabular-nums ${tone}`}>{met ? need : `${have}/${need}`}</span>
+    <span className="crease-clue" data-met={met} style={style}>
+      {met ? need : `${have}/${need}`}
+    </span>
   );
 }
 
-export function CreaseGame() {
-  const today = utcToday();
-  const day = DAYS[dayIndex(today, DAYS.length)] as Day;
-  const need = useMemo(() => countsOf(day, targetOf(day)), [day]);
-  const par = parOf(day);
+/** Track maps for one CSS grid that holds the counts, both halves, the crease and the paper foot. */
+function layoutOf(puzzle: Puzzle) {
+  const M = "0.55rem";
+  const G = "0.4rem";
+  const K = "3px";
+  const C = "1.9rem";
+  const cells = (n: number) => `repeat(${n}, minmax(0, 1fr))`;
+  if (puzzle.fold === "vertical") {
+    const h = puzzle.cols / 2;
+    return {
+      columns: `${M} ${cells(h)} ${K} ${cells(h)} ${M} ${G} ${C}`,
+      rows: `auto ${G} ${M} repeat(${puzzle.rows}, auto) ${M} auto`,
+      col: (c: number) => (c < h ? 2 + c : 3 + c),
+      row: (r: number) => 4 + r,
+      near: { c0: 1, c1: h + 1, r0: 3, r1: puzzle.rows + 4 },
+      crease: { c0: h + 2, c1: h + 2, r0: 3, r1: puzzle.rows + 4 },
+      far: { c0: h + 3, c1: 2 * h + 3, r0: 3, r1: puzzle.rows + 4 },
+      foot: { c0: 1, c1: 2 * h + 3, r0: puzzle.rows + 5, r1: puzzle.rows + 5 },
+      clueTrack: 2 * h + 5,
+    };
+  }
+  const h = puzzle.rows / 2;
+  return {
+    columns: `${M} ${cells(puzzle.cols)} ${M} ${G} ${C}`,
+    rows: `auto ${G} ${M} repeat(${h}, auto) ${K} repeat(${h}, auto) ${M} auto`,
+    col: (c: number) => 2 + c,
+    row: (r: number) => (r < h ? 4 + r : 5 + r),
+    near: { c0: 1, c1: puzzle.cols + 2, r0: 3, r1: h + 3 },
+    crease: { c0: 1, c1: puzzle.cols + 2, r0: h + 4, r1: h + 4 },
+    far: { c0: 1, c1: puzzle.cols + 2, r0: h + 5, r1: puzzle.rows + 5 },
+    foot: { c0: 1, c1: puzzle.cols + 2, r0: puzzle.rows + 6, r1: puzzle.rows + 6 },
+    clueTrack: puzzle.cols + 4,
+  };
+}
+
+type Area = { c0: number; c1: number; r0: number; r1: number };
+const areaStyle = (a: Area): CSSProperties => ({ gridColumn: `${a.c0} / ${a.c1 + 1}`, gridRow: `${a.r0} / ${a.r1 + 1}` });
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost }) {
+  const today = puzzle.date;
+  const need = puzzle.need;
+  const vertical = puzzle.fold === "vertical";
+  const layout = useMemo(() => layoutOf(puzzle), [puzzle]);
   const [tool, setTool] = useState<"pair" | "pin">("pair");
   const [pairs, setPairs] = useState<string[]>([]);
   const [pin, setPin] = useState<string | null>(null);
-  const [given, setGiven] = useState<string[]>([]);
-  const [pinGiven, setPinGiven] = useState(false);
-  const [hints, setHints] = useState(0);
   const [solved, setSolved] = useState(false);
-  const [streak, setStreak] = useState(0);
-  const [lastSolved, setLastSolved] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [journey, setJourney] = useState<string[]>([]);
+  const [legacy, setLegacy] = useState({ given: [] as string[], pinGiven: false, hints: 0 });
   const [ready, setReady] = useState(false);
+  const [turning, setTurning] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [rules, setRules] = useState(false);
   const [note, setNote] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"" | "copied" | "manual">("");
+  const hostRef = useRef(host);
+  hostRef.current = host;
+
+  function apply(saved: Save | null) {
+    if (!saved) return;
+    setJourney(saved.journey ?? []);
+    setLegacy({ given: saved.given, pinGiven: saved.pinGiven, hints: saved.hints });
+    if (saved.date !== today) return;
+    const pairsOk = saved.pairs.filter((key) => inGrid(puzzle, key) && onOriginHalf(puzzle, ...parseCell(key)));
+    setPairs(pairsOk);
+    setPin(saved.pin && inGrid(puzzle, saved.pin) ? saved.pin : null);
+    setSolved(saved.solved);
+    setReveal(saved.reveal ?? null);
+  }
 
   useEffect(() => {
-    const saved = loadSave();
-    if (saved) {
-      const streakStill =
-        saved.lastSolved === today || saved.lastSolved === previousDate(today) ? saved.streak : 0;
-      setStreak(streakStill);
-      setLastSolved(saved.lastSolved);
-      if (saved.date === today) {
-        setPairs(saved.pairs);
-        setPin(saved.pin);
-        setGiven(saved.given);
-        setPinGiven(saved.pinGiven);
-        setHints(saved.hints);
-        setSolved(saved.solved);
-      }
-    }
+    apply(loadLocal());
     setReady(true);
-  }, [today]);
+    let live = true;
+    hostRef.current
+      .loadRemote?.()
+      .then((remote) => {
+        if (live && remote) apply(newerSave(loadLocal(), remote));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // The game is keyed by date, so this runs once per sheet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const lastSolved = journey.length ? (journey[journey.length - 1] ?? null) : null;
 
   useEffect(() => {
     if (!ready) return;
@@ -104,32 +144,68 @@ export function CreaseGame() {
       date: today,
       pairs,
       pin,
-      given,
-      pinGiven,
-      hints,
+      given: legacy.given,
+      pinGiven: legacy.pinGiven,
+      hints: legacy.hints,
       solved,
-      streak,
+      streak: 0,
       lastSolved,
+      journey,
+      reveal,
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
-  }, [ready, today, pairs, pin, given, pinGiven, hints, solved, streak, lastSolved]);
+    // `streak` stays in the save so the older build can still read it.
+    let n = 0;
+    for (let day = journey.includes(today) ? today : previousDate(today); journey.includes(day); day = previousDate(day)) n += 1;
+    save.streak = n;
+    storeLocal(save);
+    hostRef.current.saveRemote?.(save);
+  }, [ready, today, pairs, pin, solved, journey, reveal, legacy, lastSolved]);
 
-  const made = openingsFor(
-    day,
-    pairs.map(parseCell),
-    pin ? parseCell(pin) : null,
-  );
-  const have = countsOf(day, made);
+  const made = openingsFor(puzzle, pairs.map(parseCell), pin ? parseCell(pin) : null);
+  const have = countsOf(puzzle, made);
   const holding = countsMatch(have, need);
-  const vertical = day.fold === "vertical";
+
+  // When the counts hold, the sheet opens. No button, no modal.
+  useEffect(() => {
+    if (!ready || solved || !holding || opening) return;
+    let live = true;
+    setOpening(true);
+    const open = [...made];
+    const wait = window.setTimeout(async () => {
+      const result = await hostRef.current.reveal(today, open).catch(() => null);
+      if (!live) return;
+      setOpening(false);
+      if (!result) {
+        setNote("The counts hold, but the sheet would not open. Try again in a moment.");
+        return;
+      }
+      setReveal(result);
+      setSolved(true);
+      setTurning(!prefersReducedMotion());
+      setJourney((current) => (current.includes(today) ? current : [...current, today].sort()));
+    }, 420);
+    return () => {
+      live = false;
+      window.clearTimeout(wait);
+      setOpening(false);
+    };
+    // `made` is derived from pairs and pin.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, solved, holding, today, pairs, pin]);
+
+  // A solved sheet from an earlier visit still needs its line.
+  useEffect(() => {
+    if (!ready || !solved || reveal) return;
+    hostRef.current.reveal(today, [...made]).then((r) => r && setReveal(r)).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, solved, reveal, today]);
 
   function tap(col: number, row: number) {
     if (solved) return;
     const key = keyOf(col, row);
-    const [mirrorCol, mirrorRow] = mirrorOf(day, col, row);
+    const [mirrorCol, mirrorRow] = mirrorOf(puzzle, col, row);
     const mirrorKey = keyOf(mirrorCol, mirrorRow);
     if (tool === "pin") {
-      if (pinGiven) return;
       if (pairs.includes(key) || pairs.includes(mirrorKey)) {
         setNote("A pair cut already opens that window.");
         return;
@@ -138,127 +214,85 @@ export function CreaseGame() {
       setNote("");
       return;
     }
-    if (!onOriginHalf(day, col, row)) {
+    if (!onOriginHalf(puzzle, col, row)) {
       setNote(vertical ? "Pair cuts go on the left layer." : "Pair cuts go on the top layer.");
       return;
     }
-    if (given.includes(key)) return;
     setPin((current) => (current === key || current === mirrorKey ? null : current));
     setPairs((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
     setNote("");
   }
 
-  function openSheet() {
-    if (!holding || solved) return;
-    setSolved(true);
-    setLastSolved((previous) => {
-      if (previous === today) return previous;
-      setStreak((count) => (previous === previousDate(today) ? count + 1 : 1));
-      return today;
-    });
-  }
-
   function reset() {
-    setPairs(given);
-    setPin(pinGiven ? keyOf(day.pin[0], day.pin[1]) : null);
+    setPairs([]);
+    setPin(null);
     setNote("");
   }
 
-  function hint() {
-    if (solved || holding) return;
-    const missing = day.pairs.map(([col, row]) => keyOf(col, row)).find((key) => !pairs.includes(key));
-    if (missing) {
-      const [col, row] = parseCell(missing);
-      const [mirrorCol, mirrorRow] = mirrorOf(day, col, row);
-      const mirrorKey = keyOf(mirrorCol, mirrorRow);
-      setPairs((current) => (current.includes(missing) ? current : [...current, missing]));
-      setGiven((current) => (current.includes(missing) ? current : [...current, missing]));
-      setPin((current) => (current === missing || current === mirrorKey ? null : current));
-      setHints((count) => count + 1);
-      setNote("One cut is marked. The rest is still yours.");
-      return;
-    }
-    const pinKey = keyOf(day.pin[0], day.pin[1]);
-    if (pin !== pinKey) {
-      setPin(pinKey);
-      setPinGiven(true);
-      setHints((count) => count + 1);
-      setNote("The pin is marked.");
-    }
-  }
+  const dateLabel = `${formatDay(today)} ${today.slice(0, 4)}`;
+  const share = shareText(dateLabel);
 
   async function copyResult() {
-    const score = hints === 0 ? "clean" : `${hints} ${hints === 1 ? "hint" : "hints"}`;
-    const streakLine = streak > 0 ? `\nstreak ${streak}` : "";
-    const text = `Crease No. ${issueNumber(today)}\n${score}${streakLine}`;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(share);
+      setCopied("copied");
+      window.setTimeout(() => setCopied(""), 1600);
     } catch {
-      return;
+      // Embedded web views often block the clipboard. Leave the text selectable instead.
+      setCopied("manual");
     }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
   }
 
   const rule = vertical
-    ? "Folded down the middle. A pair cut on the left also opens its match on the right. The pin opens one cell only. The odd row holds the pin. The heavier column of the one uneven pair holds it too."
-    : "Folded across the middle. A pair cut on the top also opens its match on the bottom. The pin opens one cell only. The odd column holds the pin. The heavier row of the one uneven pair holds it too.";
+    ? "Folded down the middle. A pair cut on the left also opens its match on the right. The pin opens one window only. The odd row holds the pin. The heavier column of the one uneven pair holds it too."
+    : "Folded across the middle. A pair cut on the top also opens its match on the bottom. The pin opens one window only. The odd column holds the pin. The heavier row of the one uneven pair holds it too.";
 
-  function windowButton(col: number, row: number) {
+  function windowCell(col: number, row: number, area: Area, face: "play" | "picture") {
     const key = keyOf(col, row);
     const punched = made.has(key);
-    const pinned = pin === key;
-    const under = !onOriginHalf(day, col, row);
-    const face = solved
-      ? punched
-        ? "bg-lamp"
-        : "bg-fg"
-      : punched
-        ? pinned
-          ? "bg-lamp"
-          : "bg-bg ring-1 ring-lamp"
-        : under
-          ? "bg-shade"
-          : "bg-fg";
+    const state = face === "picture" || solved ? (punched ? "open" : "paper") : punched ? (pin === key ? "pin" : "cut") : "paper";
+    const near = onOriginHalf(puzzle, col, row);
+    const style: CSSProperties = { gridColumn: layout.col(col) - area.c0 + 1, gridRow: layout.row(row) - area.r0 + 1 };
+    const label = `Window ${col + 1}, ${row + 1}, ${near ? "top layer" : "under layer"}${state === "pin" ? ", pin" : state === "cut" ? ", cut" : ""}`;
+    if (face === "picture") {
+      return <span key={key} className="crease-cell" data-state={state} style={style} aria-hidden="true"><span className="crease-window" /></span>;
+    }
     return (
       <button
         key={key}
         type="button"
-        aria-label={`Window ${col + 1}, ${row + 1}`}
+        aria-label={label}
         aria-pressed={punched}
         disabled={solved}
         onClick={() => tap(col, row)}
-        className={`crease-cell aspect-square rounded-cell ${face}`}
-      />
+        className="crease-cell"
+        data-state={state}
+        style={style}
+      >
+        <span className="crease-window" />
+      </button>
     );
   }
 
-  function foldGutter(key: string) {
-    return <span key={key} className="h-full w-1.5 justify-self-center self-stretch rounded-full bg-lamp" />;
+  const nearCells: ReactNode[] = [];
+  const farCells: ReactNode[] = [];
+  const farPicture: ReactNode[] = [];
+  for (let row = 0; row < puzzle.rows; row += 1) {
+    for (let col = 0; col < puzzle.cols; col += 1) {
+      if (onOriginHalf(puzzle, col, row)) nearCells.push(windowCell(col, row, layout.near, "play"));
+      else {
+        farCells.push(windowCell(col, row, layout.far, "play"));
+        farPicture.push(windowCell(col, row, layout.far, "picture"));
+      }
+    }
   }
 
-  const clueCells = Array.from({ length: day.cols }, (_, col) => (
-    <Clue key={`col-${col}`} have={have.cols[col] ?? 0} need={need.cols[col] ?? 0} />
-  ));
-  const clueRow = vertical
-    ? [...clueCells.slice(0, day.cols / 2), foldGutter("clue-fold"), ...clueCells.slice(day.cols / 2), <span key="clue-end" />]
-    : [...clueCells, <span key="clue-end" />];
-  const sheetCells = Array.from({ length: day.rows }, (_, row) => {
-    const buttons = Array.from({ length: day.cols }, (_, col) => windowButton(col, row));
-    const split = vertical
-      ? [...buttons.slice(0, day.cols / 2), foldGutter(`fold-${row}`), ...buttons.slice(day.cols / 2)]
-      : buttons;
-    const hinge =
-      !vertical && row === day.rows / 2 ? (
-        <span key="hinge" className="col-span-full my-0.5 h-1 rounded-full bg-lamp" />
-      ) : null;
-    return [hinge, ...split, <Clue key={`row-${row}`} have={have.rows[row] ?? 0} need={need.rows[row] ?? 0} />];
-  }).flat();
-  const sheetColumns = vertical
-    ? `repeat(${day.cols / 2}, minmax(0, 1fr)) 0.7rem repeat(${day.cols / 2}, minmax(0, 1fr)) 1.75rem`
-    : `repeat(${day.cols}, minmax(0, 1fr)) 1.75rem`;
-
-  const issue = issueNumber(today);
+  const flipped = solved;
+  const recent = Array.from({ length: 7 }, (_, i) => {
+    let day = today;
+    for (let k = 0; k < 6 - i; k += 1) day = previousDate(day);
+    return day;
+  });
 
   return (
     <section className="flex flex-col gap-5">
@@ -266,48 +300,71 @@ export function CreaseGame() {
         <CreaseMark className="size-14 shrink-0" />
         <div className="min-w-0">
           <h1 className="wordmark text-2xl leading-none text-fg">Crease</h1>
-          <p className="mt-1 text-sm text-muted">{formatDay(today)}</p>
+          <p className="mt-1 text-sm font-semibold text-muted">{formatDay(today)}</p>
         </div>
         <div className="ml-auto text-right">
-          <p className="wordmark text-lg leading-none text-fg">No. {issue}</p>
-          {streak > 0 ? <p className="mt-1 text-sm text-muted tabular-nums">Streak {streak}</p> : null}
+          <p className="wordmark text-lg leading-none text-fg">No. {puzzle.issue}</p>
         </div>
       </header>
 
-      <div className="rounded-sheet border border-line bg-surface p-4">
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          <p className="text-sm text-muted">{par} cuts, one of them a pin</p>
-          <p className="text-sm text-fg">{vertical ? "Left on top" : "Top layer"}</p>
+      <div className="crease-desk">
+        <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
+          <p className="text-sm font-semibold text-muted">{puzzle.cuts} cuts, one of them a pin</p>
+          <p className="text-sm font-semibold text-fg">{vertical ? "Left on top" : "Top layer"}</p>
         </div>
-        <div className="grid items-center gap-1" style={{ gridTemplateColumns: sheetColumns }}>
-          {clueRow}
-          {sheetCells}
+        <div className="crease-sheet" data-fold={puzzle.fold} style={{ gridTemplateColumns: layout.columns, gridTemplateRows: layout.rows }}>
+          {Array.from({ length: puzzle.cols }, (_, col) => (
+            <Clue key={`c${col}`} have={have.cols[col] ?? 0} need={need.cols[col] ?? 0} style={{ gridColumn: layout.col(col), gridRow: 1 }} />
+          ))}
+          {Array.from({ length: puzzle.rows }, (_, row) => (
+            <Clue key={`r${row}`} have={have.rows[row] ?? 0} need={need.rows[row] ?? 0} style={{ gridColumn: layout.clueTrack, gridRow: layout.row(row) }} />
+          ))}
+          <div className="crease-shadow" style={areaStyle(layout.far)} aria-hidden="true" />
+          <div className="crease-half crease-near" style={areaStyle(layout.near)}>
+            {nearCells}
+          </div>
+          <span className="crease-fold" style={areaStyle(layout.crease)} aria-hidden="true" />
+          <div className="crease-turn" style={areaStyle(layout.far)}>
+            <div className="crease-card" data-flipped={flipped} data-turning={turning} onAnimationEnd={() => setTurning(false)}>
+              <div className="crease-face crease-back" aria-hidden={flipped}>{farCells}</div>
+              <div className="crease-face crease-front" aria-hidden="true">{farPicture}</div>
+            </div>
+          </div>
+          {solved && reveal && !turning ? (
+            <div className="crease-foot" style={areaStyle(layout.foot)}>
+              <p className="crease-title">{reveal.title}</p>
+              <p className="crease-line">{reveal.line}</p>
+            </div>
+          ) : null}
         </div>
       </div>
 
-      <div className="flex min-h-16 flex-col justify-center gap-1">
-        {solved ? (
-          <div className="crease-reveal">
-            <p className="wordmark text-3xl leading-none text-fg">{day.title}</p>
-            <p className="mt-2 text-sm leading-relaxed text-muted">{day.line}</p>
-          </div>
-        ) : (
-          <p className="text-lg font-medium leading-none text-fg">
-            {holding ? "The counts hold." : "One pin breaks the mirror."}
-          </p>
+      <div className="flex min-h-12 flex-col justify-center gap-1">
+        {solved ? null : (
+          <p className="text-lg font-bold leading-none text-fg">{holding ? "The counts hold." : "One pin breaks the mirror."}</p>
         )}
-        <p className="min-h-5 text-sm text-muted" aria-live="polite">
-          {note}
+        <p className={solved ? "sr-only" : "min-h-5 text-sm font-medium text-muted"} aria-live="polite">
+          {solved && reveal && !turning ? `The sheet is open. ${reveal.title}. ${reveal.line}` : note}
         </p>
       </div>
 
       {rules ? (
-        <div className="rounded-sheet border border-line bg-surface p-4">
-          <p className="text-sm leading-relaxed text-muted">{rule}</p>
+        <div className="rounded-xl border border-line p-4">
+          <p className="text-sm font-medium leading-relaxed text-muted">{rule}</p>
         </div>
       ) : null}
 
-      {solved ? null : (
+      {solved ? (
+        <div className="flex flex-col gap-3">
+          <button type="button" onClick={copyResult} className="crease-primary">
+            {copied === "copied" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+            {copied === "copied" ? "Copied" : "Copy result"}
+          </button>
+          <pre className="crease-share" aria-label="Result to share">{share}</pre>
+          {copied === "manual" ? <p className="text-sm font-medium text-muted">Copying is blocked here. Select the three lines above.</p> : null}
+          {host.commentPrompt ? <p className="text-sm font-semibold text-fg">{host.commentPrompt}</p> : null}
+        </div>
+      ) : (
         <div className="crease-tools" data-tool={tool}>
           <span className="thumb" />
           <button type="button" data-tool="pair" aria-pressed={tool === "pair"} onClick={() => setTool("pair")}>
@@ -319,50 +376,29 @@ export function CreaseGame() {
         </div>
       )}
 
-      {solved ? (
-        <button
-          type="button"
-          onClick={copyResult}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-fg text-sm font-medium text-bg"
-        >
-          {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-          {copied ? "Copied" : "Copy result"}
-        </button>
-      ) : holding ? (
-        <button
-          type="button"
-          onClick={openSheet}
-          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-fg text-sm font-medium text-bg"
-        >
-          Open the sheet
-        </button>
-      ) : null}
-
       <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={reset}
-          disabled={solved}
-          className="h-11 px-1 text-sm font-medium text-muted disabled:opacity-40"
-        >
+        <button type="button" onClick={reset} disabled={solved} className="h-11 px-1 text-sm font-semibold text-muted disabled:opacity-40">
           Clear
         </button>
-        <button
-          type="button"
-          onClick={() => setRules((open) => !open)}
-          aria-expanded={rules}
-          className="h-11 px-1 text-sm font-medium text-fg"
-        >
+        <button type="button" onClick={() => setRules((open) => !open)} aria-expanded={rules} className="h-11 px-1 text-sm font-semibold text-fg">
           {rules ? "Hide rules" : "Rules"}
         </button>
-        <button
-          type="button"
-          onClick={hint}
-          disabled={solved || holding}
-          className="h-11 px-1 text-sm font-medium text-muted disabled:opacity-40"
-        >
-          {hints === 0 ? "Hint" : `${hints} shown`}
-        </button>
+      </div>
+
+      <div className="crease-journey" aria-label="The last seven sheets">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">The last seven</p>
+        <ol className="crease-slips">
+          {recent.map((day, i) => {
+            const done = journey.includes(day);
+            return (
+              <li key={day} className="crease-slip" data-done={done} data-today={day === today} style={{ "--tilt": `${[-3, 2, -1.5, 2.5, -2, 1, -0.5][i]}deg` } as CSSProperties}>
+                <span className="sr-only">{`${formatDay(day)}${done ? ", solved" : ""}`}</span>
+                <span className="crease-slip-paper" aria-hidden="true" />
+                <span className="crease-slip-date" aria-hidden="true">{formatDay(day).split(" ")[0]}</span>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     </section>
   );

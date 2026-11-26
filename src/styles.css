@@ -1,56 +1,301 @@
 @import "tailwindcss";
+@import "@fontsource-variable/fraunces/wght.css";
+@import "@fontsource/outfit/500.css";
+@import "@fontsource/outfit/600.css";
+@import "@fontsource/outfit/700.css";
 
+/* Three colours only: ink, paper, brass. Everything else is one of them at a lower strength. */
 @theme {
   --color-bg: #12161c;
-  --color-surface: #1c2430;
   --color-fg: #f4efe4;
-  --color-muted: #9aa3b2;
   --color-lamp: #e2b15a;
-  --color-line: color-mix(in oklab, #f4efe4 14%, transparent);
-  --color-shade: color-mix(in oklab, #f4efe4 58%, #3a342c);
-  --font-display: "Fraunces", Georgia, serif;
+  --color-muted: color-mix(in oklab, #f4efe4 62%, transparent);
+  --color-line: color-mix(in oklab, #f4efe4 16%, transparent);
+  --color-shade: color-mix(in oklab, #f4efe4 74%, #12161c);
+  --font-display: "Fraunces Variable", Georgia, serif;
   --font-sans: "Outfit", system-ui, sans-serif;
-  --radius-sheet: 1.25rem;
-  --radius-cell: 0.25rem;
 }
 
 @layer base {
   html,
   body {
-    background: var(--color-bg);
+    min-height: 100%;
     color: var(--color-fg);
     font-family: var(--font-sans);
+    font-weight: 500;
+    background-color: var(--color-bg);
+    /* One warm lamp behind the paper, night ink at the edges. */
+    background-image:
+      radial-gradient(ellipse 60% 42% at 50% 34%, color-mix(in oklab, #f4efe4 9%, transparent), transparent 70%),
+      radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, color-mix(in oklab, #12161c 60%, black) 100%);
+    background-attachment: fixed;
   }
 
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+
+  :focus-visible {
+    outline: 2px solid var(--color-fg);
+    outline-offset: 2px;
+  }
 }
 
 .wordmark {
   font-family: var(--font-display);
-  font-weight: 560;
+  font-weight: 640;
   letter-spacing: -0.03em;
 }
 
+/* ---------- the sheet ---------- */
+
+.crease-desk {
+  padding: 0.25rem 0;
+}
+
+.crease-sheet {
+  display: grid;
+  align-items: center;
+  rotate: -0.6deg;
+  perspective: 1400px;
+}
+
+.crease-clue {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+  transition: color 200ms ease;
+}
+
+.crease-clue[data-met="true"] {
+  color: var(--color-fg);
+  font-weight: 700;
+}
+
+.crease-half,
+.crease-face,
+.crease-turn,
+.crease-card {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+  align-self: stretch;
+}
+
+.crease-near {
+  background: var(--color-fg);
+  position: relative;
+  z-index: 2;
+}
+
+.crease-sheet[data-fold="vertical"] .crease-near {
+  border-radius: 3px 0 0 3px;
+}
+.crease-sheet[data-fold="horizontal"] .crease-near {
+  border-radius: 3px 3px 0 0;
+}
+
+/* One soft shadow, under the far half only. */
+.crease-shadow {
+  align-self: stretch;
+  border-radius: 3px;
+  box-shadow: 0 18px 30px -14px color-mix(in oklab, black 75%, transparent);
+  transform: translateY(4px);
+}
+
+/* One hairline crease. */
+.crease-fold {
+  align-self: stretch;
+  position: relative;
+  z-index: 3;
+}
+.crease-sheet[data-fold="vertical"] .crease-fold {
+  background: linear-gradient(90deg, var(--color-fg) 1px, var(--color-lamp) 1px, var(--color-lamp) 2px, var(--color-shade) 2px);
+}
+.crease-sheet[data-fold="horizontal"] .crease-fold {
+  background: linear-gradient(180deg, var(--color-fg) 1px, var(--color-lamp) 1px, var(--color-lamp) 2px, var(--color-shade) 2px);
+}
+
+.crease-turn {
+  position: relative;
+  z-index: 1;
+}
+
+.crease-card {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  transform-style: preserve-3d;
+  transition: none;
+}
+.crease-sheet[data-fold="vertical"] .crease-card[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+.crease-sheet[data-fold="horizontal"] .crease-card[data-flipped="true"] {
+  transform: rotateX(180deg);
+}
+.crease-sheet[data-fold="vertical"] .crease-card[data-turning="true"] {
+  animation: crease-turn-y 900ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+.crease-sheet[data-fold="horizontal"] .crease-card[data-turning="true"] {
+  animation: crease-turn-x 900ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+@keyframes crease-turn-y {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+@keyframes crease-turn-x {
+  from {
+    transform: rotateX(0deg);
+  }
+  to {
+    transform: rotateX(180deg);
+  }
+}
+
+.crease-face {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.crease-back {
+  background: var(--color-shade);
+}
+.crease-front {
+  background: var(--color-fg);
+}
+.crease-sheet[data-fold="vertical"] .crease-front {
+  transform: rotateY(180deg);
+}
+.crease-sheet[data-fold="horizontal"] .crease-front {
+  transform: rotateX(180deg);
+}
+.crease-sheet[data-fold="vertical"] .crease-face {
+  border-radius: 0 3px 3px 0;
+}
+.crease-sheet[data-fold="horizontal"] .crease-face {
+  border-radius: 0 0 3px 3px;
+}
+
+/* Cells are windows cut in paper, not buttons. */
 .crease-cell {
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  display: block;
+  aspect-ratio: 1;
+  padding: 14%;
+  background: transparent;
+  border: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
-.crease-reveal {
-  animation: crease-reveal 400ms cubic-bezier(0.22, 1, 0.36, 1);
+.crease-window {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 1px;
+  /* A pencilled outline where a window could be cut. */
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, #12161c 13%, transparent);
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@keyframes crease-reveal {
+.crease-cell:not(:disabled):hover .crease-window {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, #12161c 34%, transparent);
+}
+
+.crease-cell[data-state="cut"] .crease-window {
+  background: var(--color-bg);
+  box-shadow: inset 0 2px 3px color-mix(in oklab, black 70%, transparent);
+}
+
+.crease-cell[data-state="pin"] .crease-window {
+  background: var(--color-lamp);
+  box-shadow: inset 0 2px 3px color-mix(in oklab, #12161c 45%, transparent);
+}
+
+.crease-cell[data-state="open"] .crease-window {
+  background: var(--color-lamp);
+  box-shadow: inset 0 2px 3px color-mix(in oklab, #12161c 35%, transparent);
+}
+
+.crease-cell[data-state="paper"]:disabled .crease-window,
+span.crease-cell[data-state="paper"] .crease-window {
+  box-shadow: none;
+}
+
+/* The day's line, set on the paper once it opens. */
+.crease-foot {
+  background: var(--color-fg);
+  color: var(--color-bg);
+  border-radius: 0 0 3px 3px;
+  padding: 0.9rem 1.1rem 1.1rem;
+  margin-top: -1px;
+  box-shadow: 0 18px 30px -16px color-mix(in oklab, black 75%, transparent);
+  animation: crease-foot-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.crease-sheet[data-fold="vertical"] .crease-near,
+.crease-sheet[data-fold="vertical"] .crease-face {
+  border-bottom-left-radius: 3px;
+}
+.crease-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.crease-line {
+  margin-top: 0.3rem;
+  font-family: var(--font-display);
+  font-weight: 560;
+  font-size: 1.3rem;
+  line-height: 1.25;
+}
+
+@keyframes crease-foot-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
+}
+
+/* ---------- controls ---------- */
+
+.crease-primary {
+  display: inline-flex;
+  height: 3rem;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-fg);
+  color: var(--color-bg);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.crease-share {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: pre;
+  user-select: text;
+  -webkit-user-select: text;
+  color: var(--color-muted);
+  padding: 0 0.25rem;
 }
 
 .crease-tools {
@@ -59,7 +304,6 @@
   grid-template-columns: 1fr 1fr;
   padding: 0.25rem;
   border-radius: 999px;
-  background: var(--color-surface);
   border: 1px solid var(--color-line);
 }
 
@@ -85,8 +329,8 @@
   border-radius: 999px;
   background: transparent;
   color: var(--color-fg);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .crease-tools[data-tool="pair"] button[data-tool="pair"],
@@ -94,11 +338,67 @@
   color: var(--color-bg);
 }
 
+/* ---------- the journey: solved days become closed slips ---------- */
+
+.crease-journey {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.crease-slips {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.crease-slip {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.crease-slip-paper {
+  display: block;
+  width: 100%;
+  max-width: 2.6rem;
+  aspect-ratio: 3 / 4;
+  border-radius: 2px;
+  border: 1px dashed var(--color-line);
+  rotate: var(--tilt);
+}
+
+.crease-slip[data-done="true"] .crease-slip-paper {
+  border: 0;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--color-lamp) calc(50% - 0.5px), var(--color-lamp) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(90deg, var(--color-fg) 50%, var(--color-shade) 50%);
+  box-shadow: 0 6px 10px -6px color-mix(in oklab, black 80%, transparent);
+}
+
+.crease-slip[data-today="true"]:not([data-done="true"]) .crease-slip-paper {
+  border-style: solid;
+  border-color: var(--color-muted);
+}
+
+.crease-slip-date {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .crease-cell,
+  .crease-window,
   .crease-tools .thumb,
-  .crease-reveal {
+  .crease-foot,
+  .crease-clue {
     transition: none !important;
+    animation: none !important;
+  }
+  .crease-card[data-turning="true"] {
     animation: none !important;
   }
 }

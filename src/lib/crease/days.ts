@@ -1,4 +1,4 @@
-import { verifyDay, type Day } from "@/lib/crease/engine";
+import { verifyDay, type Day } from "./engine.ts";
 
 export const DAYS: Day[] = [
   { title: "Wick", fold: "vertical", cols: 6, rows: 4, pairs: [[2, 1], [2, 2]], pin: [2, 0], line: "The pin is the flame." },

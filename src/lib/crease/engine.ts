@@ -11,6 +11,8 @@ export type Day = {
   line: string;
 };
 
+export type Shape = Pick<Day, "fold" | "cols" | "rows">;
+
 export const EPOCH = Date.parse("2026-11-22T00:00:00Z");
 
 export function utcToday(now = new Date()): string {
@@ -40,17 +42,17 @@ export function keyOf(col: number, row: number): string {
   return `${col},${row}`;
 }
 
-export function mirrorOf(day: Day, col: number, row: number): Cell {
+export function mirrorOf(day: Shape, col: number, row: number): Cell {
   if (day.fold === "vertical") return [day.cols - 1 - col, row];
   return [col, day.rows - 1 - row];
 }
 
-export function onOriginHalf(day: Day, col: number, row: number): boolean {
+export function onOriginHalf(day: Shape, col: number, row: number): boolean {
   if (day.fold === "vertical") return col < day.cols / 2;
   return row < day.rows / 2;
 }
 
-export function openingsFor(day: Day, pairs: Cell[], pin: Cell | null): Set<string> {
+export function openingsFor(day: Shape, pairs: Cell[], pin: Cell | null): Set<string> {
   const open = new Set<string>();
   for (const [col, row] of pairs) {
     open.add(keyOf(col, row));
@@ -71,7 +73,7 @@ export function parOf(day: Day): number {
 
 export type Counts = { cols: number[]; rows: number[] };
 
-export function countsOf(day: Day, open: Set<string>): Counts {
+export function countsOf(day: Shape, open: Set<string>): Counts {
   const cols = Array.from({ length: day.cols }, () => 0);
   const rows = Array.from({ length: day.rows }, () => 0);
   for (const key of open) {
