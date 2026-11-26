@@ -22,10 +22,10 @@ function Splash() {
   }, []);
   const p = today?.puzzle;
   return (
-    <main className="flex h-full flex-col items-center justify-center gap-5 px-6 text-center">
-      <CreaseMark className="size-16" />
+    <main className="flex h-full flex-col items-center justify-center gap-3 px-6 py-4 text-center">
+      <CreaseMark className="size-12" />
       <div>
-        <h1 className="wordmark text-4xl leading-none text-fg">Crease</h1>
+        <h1 className="wordmark text-3xl leading-none text-fg">Crease</h1>
         <p className="mt-2 text-sm font-semibold text-muted">{p ? `No. ${p.issue} · ${formatDay(p.date)}` : "A daily folded sheet"}</p>
       </div>
       <p className="max-w-xs text-base font-semibold text-fg">
