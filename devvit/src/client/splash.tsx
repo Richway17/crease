@@ -1,7 +1,7 @@
 import "./index.css";
 import { StrictMode, useEffect, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { requestExpandedMode } from "@devvit/web/client";
+import { navigateTo, requestExpandedMode } from "@devvit/web/client";
 import { CreaseMark } from "@/components/crease/mark";
 import { formatDay, keyOf, mirrorOf, onOriginHalf } from "@/lib/crease/engine";
 import type { Puzzle } from "@/lib/crease/puzzle";
@@ -78,9 +78,16 @@ function Splash() {
             {p?.sheet ? "" : " today"}
           </p>
         ) : null}
-        <button type="button" className="crease-quiet -mt-1 text-sm" onClick={(e) => requestExpandedMode(e.nativeEvent, "maker")}>
-          Make a sheet
-        </button>
+        <div className="flex flex-wrap items-center gap-x-4">
+          <button type="button" className="crease-quiet text-sm" onClick={(e) => requestExpandedMode(e.nativeEvent, "maker")}>
+            Make a sheet
+          </button>
+          {today?.pick && !p?.sheet ? (
+            <button type="button" className="crease-quiet min-w-0 truncate text-sm" onClick={() => navigateTo(today.pick!.url)}>
+              From the sub: {today.pick.title} by u/{today.pick.maker}
+            </button>
+          ) : null}
+        </div>
       </div>
       {p ? <MiniSheet puzzle={p} open={open} /> : null}
     </main>

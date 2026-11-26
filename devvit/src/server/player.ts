@@ -81,3 +81,23 @@ export function parseStored(raw: string | undefined | null): StoredSheet | null 
     return null;
   }
 }
+
+/** A player sheet from yesterday, with how it did. */
+export type Candidate = { id: string; title: string; maker: string; url: string; solves: number; comments: number; createdAt: number };
+/** What the daily post says about it: a title, a name and a link. Never the picture, pin or line. */
+export type Pick = { title: string; maker: string; url: string };
+
+/** Most solves plus comments wins; on a tie, the sheet posted first. */
+export function pickBest(candidates: Candidate[]): Pick | null {
+  let best: Candidate | null = null;
+  for (const c of candidates) {
+    const score = c.solves + c.comments;
+    const top = best ? best.solves + best.comments : -1;
+    if (!best || score > top || (score === top && c.createdAt < best.createdAt)) best = c;
+  }
+  return best ? { title: best.title, maker: best.maker, url: best.url } : null;
+}
+
+export function pickLine(pick: Pick | null): string {
+  return pick ? `**From the sub yesterday:** [${pick.title.replace(/[[\]]/g, "")}](${pick.url}) by u/${pick.maker}` : "";
+}

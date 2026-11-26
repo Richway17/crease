@@ -3,7 +3,13 @@ import type { CreaseHost } from "@/components/crease/crease-game";
 import type { Puzzle } from "@/lib/crease/puzzle";
 import type { Save } from "@/lib/crease/save";
 
-export type Today = { puzzle: Puzzle; opened: number; username: string | null };
+export type Today = {
+  puzzle: Puzzle;
+  opened: number;
+  username: string | null;
+  /** Yesterday's best player sheet: title, maker and link only. */
+  pick?: { title: string; maker: string; url: string } | null;
+};
 
 export async function fetchToday(): Promise<Today> {
   const res = await fetch("/api/today");

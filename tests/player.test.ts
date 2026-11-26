@@ -85,3 +85,17 @@ test("solvers get the counts only; the reveal needs the exact sheet", async () =
   assert.equal(playerReveal(sheet, open.slice(1)), null);
   assert.deepEqual(playerReveal(sheet, open), { title: "Little tree", line: "Somebody left a present under it." });
 });
+
+import { pickBest, pickLine } from "../devvit/src/server/player.ts";
+
+test("the community pick: solves plus comments, earliest wins a tie, none is fine", () => {
+  const c = (id: string, solves: number, comments: number, createdAt: number) => ({ id, title: `T${id}`, maker: `m${id}`, url: `u${id}`, solves, comments, createdAt });
+  assert.equal(pickBest([]), null);
+  assert.equal(pickLine(null), "");
+  assert.deepEqual(pickBest([c("a", 3, 1, 5), c("b", 1, 4, 9), c("c", 2, 1, 1)]), { title: "Tb", maker: "mb", url: "ub" });
+  assert.deepEqual(pickBest([c("a", 2, 2, 7), c("b", 4, 0, 3)]), { title: "Tb", maker: "mb", url: "ub" });
+  assert.deepEqual(pickBest([c("z", 0, 0, 2)]), { title: "Tz", maker: "mz", url: "uz" });
+  const line = pickLine({ title: "Little [tree]", maker: "papercut", url: "https://www.reddit.com/r/x/comments/1" });
+  assert.equal(line, "**From the sub yesterday:** [Little tree](https://www.reddit.com/r/x/comments/1) by u/papercut");
+
+});

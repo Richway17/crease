@@ -12,6 +12,8 @@ export type Puzzle = {
   /** Player-made sheets only: the post's sheet id and who drew it. */
   sheet?: string;
   maker?: string;
+  /** The once-only practice sheet. Never saved, never counted. */
+  practice?: boolean;
 };
 
 /** What the sheet gives back once the counts hold. */

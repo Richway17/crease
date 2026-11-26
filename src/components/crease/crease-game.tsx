@@ -13,6 +13,7 @@ import {
   type Cell,
 } from "@/lib/crease/engine";
 import type { Puzzle, Reveal } from "@/lib/crease/puzzle";
+import type { CoachState } from "@/lib/crease/practice-sheet";
 import {
   SAVE_KEY,
   loadLocal,
@@ -109,12 +110,28 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost }) {
+export function CreaseGame({
+  puzzle,
+  host,
+  coach,
+  onDone,
+  onPractice,
+}: {
+  puzzle: Puzzle;
+  host: CreaseHost;
+  /** Practice only: a short line under the sheet that follows what the player has done. */
+  coach?: (state: CoachState) => ReactNode;
+  /** Practice only: where the finished practice sheet leads. */
+  onDone?: () => void;
+  /** Replays the practice sheet from Rules. */
+  onPractice?: () => void;
+}) {
   const today = puzzle.date;
   const need = puzzle.need;
   const vertical = puzzle.fold === "vertical";
   // A player-made sheet keeps its own save and never lands in the daily journey.
-  const player = Boolean(puzzle.sheet);
+  const practice = Boolean(puzzle.practice);
+  const player = Boolean(puzzle.sheet) || practice;
   const saveKey = player ? `halfsheet-sheet-${puzzle.sheet}` : SAVE_KEY;
   const layout = useMemo(() => layoutOf(puzzle), [puzzle]);
   const [tool, setTool] = useState<"pair" | "pin">("pair");
@@ -154,11 +171,13 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
   }
 
   useEffect(() => {
-    const local = loadLocal(saveKey);
+    // The practice sheet starts clean every time and teaches with the first-cut pulse.
+    const local = practice ? null : loadLocal(saveKey);
     // A brand-new player has no save at all; they get the first-cut pulse once.
-    setTaught(player || (local ? local.taught === true : false));
+    setTaught(practice ? false : player || (local ? local.taught === true : false));
     apply(local);
     setReady(true);
+    if (practice) return;
     let live = true;
     hostRef.current
       .loadRemote?.()
@@ -176,7 +195,7 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
   const lastSolved = journey.length ? (journey[journey.length - 1] ?? null) : null;
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || practice) return;
     const save: Save = {
       version: 2,
       date: today,
@@ -203,7 +222,7 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
     save.streak = n;
     storeLocal(save, saveKey);
     hostRef.current.saveRemote?.(save);
-  }, [ready, saveKey, today, pairs, pin, solved, journey, reveal, legacy, lastSolved, taught]);
+  }, [ready, practice, saveKey, today, pairs, pin, solved, journey, reveal, legacy, lastSolved, taught]);
 
   const made = openingsFor(puzzle, pairs.map(parseCell), pin ? parseCell(pin) : null);
   const have = countsOf(puzzle, made);
@@ -379,7 +398,7 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
         <div className="ml-auto text-right">
           {player ? (
             <>
-              <p className="wordmark text-lg leading-none text-fg">Player sheet</p>
+              <p className="wordmark text-lg leading-none text-fg">{practice ? "Practice" : "Player sheet"}</p>
               {puzzle.maker ? (
                 <p className="mt-1 text-sm font-semibold text-muted">by u/{puzzle.maker}</p>
               ) : null}
@@ -447,8 +466,8 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
 
       <div className="flex min-h-12 flex-col justify-center gap-1">
         {solved ? null : (
-          <p className="text-lg font-bold leading-none text-fg">
-            {holding ? "The counts hold." : "One pin breaks the mirror."}
+          <p className="text-lg font-bold leading-snug text-fg">
+            {coach ? coach({ pairs: pairs.length, pin: pin !== null, holding, tool }) : holding ? "The counts hold." : "One pin breaks the mirror."}
           </p>
         )}
         <p
@@ -464,10 +483,19 @@ export function CreaseGame({ puzzle, host }: { puzzle: Puzzle; host: CreaseHost 
       {rules ? (
         <div className="rounded-xl border border-line p-4">
           <p className="text-sm font-medium leading-relaxed text-muted">{rule}</p>
+          {onPractice && !practice ? (
+            <button type="button" className="crease-quiet mt-2" onClick={onPractice}>
+              Play the practice sheet
+            </button>
+          ) : null}
         </div>
       ) : null}
 
-      {solved ? (
+      {solved && practice ? (
+        <button type="button" onClick={onDone} className="crease-primary">
+          On to today's sheet
+        </button>
+      ) : solved ? (
         <div className="flex flex-col gap-3">
           <button type="button" onClick={copyResult} className="crease-primary">
             {copied === "copied" ? (

@@ -2,6 +2,7 @@ import "./index.css";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { CreaseGame } from "@/components/crease/crease-game";
+import { WithPractice } from "@/components/crease/practice";
 import { fetchToday, hostFor, type Today } from "./host";
 import { Maker } from "./maker";
 
@@ -17,7 +18,16 @@ function Game() {
       {making ? (
         <Maker onBack={() => setMaking(false)} />
       ) : today ? (
-        <CreaseGame key={today.puzzle.sheet ?? today.puzzle.date} puzzle={today.puzzle} host={hostFor(today.puzzle, () => setMaking(true))} />
+        <WithPractice today={today.puzzle.date}>
+          {(practice) => (
+            <CreaseGame
+              key={today.puzzle.sheet ?? today.puzzle.date}
+              puzzle={today.puzzle}
+              host={hostFor(today.puzzle, () => setMaking(true))}
+              onPractice={practice}
+            />
+          )}
+        </WithPractice>
       ) : (
         <p className="mt-24 text-center text-sm font-semibold text-muted">{failed ? "The sheet did not load. Close and open the post again." : "Unfolding today's sheet…"}</p>
       )}

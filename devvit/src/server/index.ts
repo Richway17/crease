@@ -4,10 +4,10 @@ import { context, createServer, getServerPort, reddit, redis } from "@devvit/web
 import type { TriggerResponse, UiResponse } from "@devvit/web/shared";
 // The answer key stays on the server. The client never imports it.
 import { DAYS } from "../../../src/lib/crease/days.ts";
-import { formatDay, utcToday } from "../../../src/lib/crease/engine.ts";
+import { formatDay, previousDate, utcToday } from "../../../src/lib/crease/engine.ts";
 import { dayFor, puzzleOf, revealOf } from "../../../src/lib/crease/puzzle.ts";
 import { parseSave, type Save } from "../../../src/lib/crease/save.ts";
-import { SHEET_ID, makeSheet, parseStored, playerPuzzle, playerReveal, postTitle, type StoredSheet } from "./player.ts";
+import { SHEET_ID, makeSheet, parseStored, pickBest, pickLine, playerPuzzle, playerReveal, postTitle, type Candidate, type Pick, type StoredSheet } from "./player.ts";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -25,6 +25,97 @@ export const DISCUSSION = [
   "Please leave cuts, pins and counts out of this thread so everyone can open the sheet themselves.",
 ].join("\n");
 
+type FlairIds = { daily?: string; player?: string };
+
+/** Makes sure the sub has the two post flair templates the app uses. Silent when not allowed. */
+async function ensureFlairs(): Promise<FlairIds> {
+  const subredditName = context.subredditName ?? "";
+  const ids: FlairIds = {};
+  try {
+    const templates = await reddit.getPostFlairTemplates(subredditName);
+    const find = (test: (text: string) => boolean) => templates.find((t) => test(t.text))?.id;
+    ids.daily = find((t) => /^No\. ?\d*$/.test(t));
+    ids.player = find((t) => t === "Player sheet");
+    if (!ids.daily)
+      ids.daily = (
+        await reddit.createPostFlairTemplate({ subredditName, text: "No.", allowUserEdits: true, modOnly: true, backgroundColor: "#12161c", textColor: "light" })
+      ).id;
+    if (!ids.player)
+      ids.player = (
+        await reddit.createPostFlairTemplate({ subredditName, text: "Player sheet", modOnly: true, backgroundColor: "#f4efe4", textColor: "dark" })
+      ).id;
+    await redis.set(`flairs:${subredditName}`, JSON.stringify(ids));
+  } catch (error) {
+    console.error(`flair templates unavailable: ${error}`);
+  }
+  return ids;
+}
+
+async function flairIds(): Promise<FlairIds> {
+  const raw = await redis.get(`flairs:${context.subredditName ?? ""}`);
+  if (raw) {
+    try {
+      return JSON.parse(raw) as FlairIds;
+    } catch {
+      // fall through and rebuild
+    }
+  }
+  return ensureFlairs();
+}
+
+/** Applies flair by template id, then by plain text, then gives up quietly. */
+async function applyFlair(postId: `t3_${string}`, kind: keyof FlairIds, text: string) {
+  const subredditName = context.subredditName ?? "";
+  const id = (await flairIds())[kind];
+  try {
+    if (!id) throw new Error("no template");
+    await reddit.setPostFlair({ subredditName, postId, flairTemplateId: id, text });
+  } catch (first) {
+    await reddit
+      .setPostFlair({ subredditName, postId, text, ...(kind === "daily" ? { backgroundColor: "#12161c", textColor: "light" as const } : { backgroundColor: "#f4efe4", textColor: "dark" as const }) })
+      .catch((error) => console.error(`flair failed: ${first}; ${error}`));
+  }
+}
+
+/** Yesterday's best player sheet, picked once when today's sheet is dealt. */
+async function pickFor(date: string): Promise<Pick | null> {
+  const day = previousDate(date);
+  const ids = await redis.zRange(`sheets:${day}`, 0, -1).catch(() => []);
+  const candidates: Candidate[] = [];
+  for (const { member: id, score } of ids) {
+    const sheet = await loadSheet(id);
+    if (!sheet?.postId) continue;
+    try {
+      const post = await reddit.getPostById(sheet.postId as `t3_${string}`);
+      if (post.removed || post.spam) continue;
+      candidates.push({
+        id,
+        title: sheet.day.title,
+        maker: sheet.maker,
+        url: `https://www.reddit.com${post.permalink}`,
+        solves: Number((await redis.get(`opened:sheet:${id}`)) ?? 0),
+        // Leave out the app's own pinned comment.
+        comments: Math.max(0, post.numberOfComments - 1),
+        createdAt: score,
+      });
+    } catch {
+      // A deleted post drops out.
+    }
+  }
+  const pick = pickBest(candidates);
+  if (pick) await redis.set(`pick:${context.subredditName ?? "sub"}:${date}`, JSON.stringify(pick));
+  return pick;
+}
+
+async function pickOf(date: string): Promise<Pick | null> {
+  const raw = await redis.get(`pick:${context.subredditName ?? "sub"}:${date}`);
+  try {
+    return raw ? (JSON.parse(raw) as Pick) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function dealSheet(date = utcToday()) {
   const puzzle = puzzleOf(dayFor(DAYS, date), date);
   const subredditName = context.subredditName ?? "";
@@ -37,12 +128,12 @@ async function dealSheet(date = utcToday()) {
   });
   await redis.set(`dealt:${subredditName || "sub"}:${date}`, post.id);
   // Post flair with the sheet number. Best effort: a subreddit can restrict flair.
-  await reddit
-    .setPostFlair({ subredditName, postId: post.id, text: flair, backgroundColor: "#12161c", textColor: "light" })
-    .catch((error) => console.error(`flair failed: ${error}`));
+  await applyFlair(post.id, "daily", flair);
+  const pick = await pickFor(date).catch(() => null);
   // A pinned thread about the line, never the cuts.
   try {
-    const comment = await reddit.submitComment({ id: post.id, text: DISCUSSION, runAs: "APP" });
+    const text = pick ? `${DISCUSSION}\n\n${pickLine(pick)}` : DISCUSSION;
+    const comment = await reddit.submitComment({ id: post.id, text, runAs: "APP" });
     await comment.distinguish(true);
   } catch (error) {
     console.error(`discussion comment failed: ${error}`);
@@ -71,9 +162,8 @@ async function submitPlayerSheet(sheet: StoredSheet) {
     userGeneratedContent: { text: `${sheet.day.title}\n${sheet.day.line}` },
     textFallback: { text: `A Halfsheet drawn by u/${sheet.maker}. Open it on new Reddit or in the app.` },
   });
-  await reddit
-    .setPostFlair({ subredditName, postId: post.id, text: "Player sheet", backgroundColor: "#f4efe4", textColor: "dark" })
-    .catch((error) => console.error(`flair failed: ${error}`));
+  await applyFlair(post.id, "player", "Player sheet");
+  await redis.zAdd(`sheets:${sheet.date}`, { member: sheet.id, score: Date.now() });
   try {
     const comment = await reddit.submitComment({ id: post.id, text: `Drawn by u/${sheet.maker}.\n\n${DISCUSSION}`, runAs: "APP" });
     await comment.distinguish(true);
@@ -101,7 +191,7 @@ api.get("/today", async (c) => {
   const date = postDate();
   const puzzle = puzzleOf(dayFor(DAYS, date), date);
   const opened = Number((await redis.get(`opened:${date}`)) ?? 0);
-  return c.json({ puzzle, opened, username: context.username ?? null });
+  return c.json({ puzzle, opened, username: context.username ?? null, pick: await pickOf(date) });
 });
 
 api.post("/reveal", async (c) => {
@@ -219,7 +309,19 @@ internal.post("/triggers/on-post-delete", async (c) => {
   return c.json<TriggerResponse>({ status: "success" });
 });
 
+// On upgrade: make sure the flair templates exist and give recent daily posts their number.
+internal.post("/triggers/on-app-upgrade", async (c) => {
+  await ensureFlairs();
+  let day = utcToday();
+  for (let i = 0; i < 3; i += 1, day = previousDate(day)) {
+    const postId = await redis.get(`dealt:${context.subredditName ?? "sub"}:${day}`);
+    if (postId) await applyFlair(postId as `t3_${string}`, "daily", `No. ${puzzleOf(dayFor(DAYS, day), day).issue}`);
+  }
+  return c.json<TriggerResponse>({ status: "success" });
+});
+
 internal.post("/triggers/on-app-install", async (c) => {
+  await ensureFlairs();
   try {
     const post = await dealSheet();
     return c.json<TriggerResponse>({ status: "success", message: `Dealt today's sheet as ${post.id}` });

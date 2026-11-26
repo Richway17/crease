@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CreaseGame, type CreaseHost } from "@/components/crease/crease-game";
+import { WithPractice } from "@/components/crease/practice";
 import { sealedPuzzle, sealedReveal } from "@/lib/crease/sealed-days";
 import { useUtcDay } from "@/lib/crease/use-utc-day";
 
@@ -14,7 +15,9 @@ function Home() {
   const puzzle = sealedPuzzle(today);
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col px-4 pt-5 pb-10">
-      <CreaseGame key={today} puzzle={puzzle} host={localHost} />
+      <WithPractice today={today}>
+        {(practice) => <CreaseGame key={today} puzzle={puzzle} host={localHost} onPractice={practice} />}
+      </WithPractice>
     </main>
   );
 }
