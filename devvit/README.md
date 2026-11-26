@@ -16,12 +16,13 @@ It's for anyone who likes a five-minute logic puzzle with their coffee. There ar
 4. Watch the counts. A count turns bright when its row or column matches.
 5. When every count matches, the sheet opens by itself. Tap **Copy result** to share three spoiler-free lines (game name, date, "The counts held.").
 
-Tap **Rules** under the sheet for a one-paragraph reminder. Every sheet is checked by a solver to have exactly one answer, so it can always be worked out from the counts alone, with no guessing.
+New players start with a three-tap **practice sheet** that teaches the mirror, the pin and the counts by playing it. It can be skipped, and replayed later from **Rules**. It is its own tiny sheet and never shows the day's answer. Tap **Rules** under the sheet for a one-paragraph reminder. Every sheet is checked by a solver to have exactly one answer, so it can always be worked out from the counts alone, with no guessing.
 
 ## What you see in the subreddit
 
 - **One post a day**, titled `Halfsheet No. N · date`, with post flair `No. N`. Posts never name the picture.
 - **A pinned comment** on each post invites people to talk about the line, not the cuts, so nobody gets spoiled.
+- **From the sub**: each daily post links yesterday's most-played player sheet (solves plus comments; on a tie, the earliest post wins) on the feed card and in the pinned comment. It shows the sheet's title and maker, never its picture or line. With no player sheets, nothing is shown.
 - **The feed card** shows the folded sheet, the cut count and how many people have opened it today. After you solve it, the card shows your opened sheet.
 - **The last seven**: under the sheet, your last seven days are a row of paper slips; solved days are folded closed.
 - **Join prompt**: after solving, a quiet button lets you join the subreddit for tomorrow's sheet. It only subscribes when you press it.
@@ -44,7 +45,7 @@ You can delete your post like any other Reddit post. When a post is deleted, Hal
 - **Installing** the app posts today's sheet straight away.
 - **Daily posts** go up automatically at 00:01 UTC. If one is missed, use the subreddit menu item **Post today's Halfsheet**.
 - **Player sheets** are normal posts by normal users: report, remove and lock them as usual. Removing or deleting one removes its stored content.
-- Flair is set automatically. If your sub restricts post flair, posting still works; the flair is just skipped.
+- Flair is set automatically. On install and upgrade the app adds two mod-only post flair templates, `No.` and `Player sheet`, and writes the issue number into the first. If your sub doesn't allow it, posting still works and the flair is skipped.
 
 ## Data the app keeps
 
