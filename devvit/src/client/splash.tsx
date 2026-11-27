@@ -35,7 +35,10 @@ function MiniSheet({ puzzle, open }: { puzzle: Puzzle; open: Set<string> }) {
 function Splash() {
   const [today, setToday] = useState<Today | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setFailed(false);
     fetchToday()
       .then((t) => {
         setToday(t);
@@ -52,8 +55,8 @@ function Splash() {
           setOpen(lit);
         }
       })
-      .catch(() => undefined);
-  }, []);
+      .catch(() => setFailed(true));
+  }, [attempt]);
   const p = today?.puzzle;
   const solved = open.size > 0;
   return (
@@ -68,14 +71,20 @@ function Splash() {
             {p ? (p.sheet ? `Player sheet · by u/${p.maker ?? "someone"}` : `No. ${p.issue} · ${formatDay(p.date)}`) : "A daily folded sheet"}
             {today && today.opened > 0 ? ` · ${today.opened} opened` : ""}
           </p>
-          <p className="text-base font-bold leading-snug text-fg">
-            {solved ? "Your sheet is open." : p ? `${p.cuts} cuts. One is a pin. Match the counts and it opens.` : "Match the counts and it opens."}
+          <p className="text-base font-bold leading-snug text-fg" aria-live="polite">
+            {failed ? "The sheet didn't load. Check your connection and try again." : solved ? "Your sheet is open." : p ? `${p.cuts} cuts. One is a pin. Match the counts and it opens.` : "Match the counts and it opens."}
           </p>
-          <button type="button" className="crease-primary" onClick={(e) => requestExpandedMode(e.nativeEvent, "game")}>
-            {solved ? "See it again" : p?.sheet ? "Unfold this sheet" : "Unfold today's sheet"}
+          <button
+            type="button"
+            className="crease-primary"
+            onClick={(e) => (failed ? setAttempt((n) => n + 1) : requestExpandedMode(e.nativeEvent, "game"))}
+          >
+            {failed ? "Try again" : null}
+            {failed ? null : solved ? "See it again" : p?.sheet ? "Unfold this sheet" : "Unfold today's sheet"}
           </button>
         </div>
-        {p ? <MiniSheet puzzle={p} open={open} /> : null}
+        {/* A blank folded sheet holds the space while today's loads, so the card doesn't jump. */}
+        <MiniSheet puzzle={p ?? { date: "", issue: 0, fold: "vertical", cols: 6, rows: 6, need: { cols: [], rows: [] }, cuts: 0 }} open={open} />
       </div>
       <div className="splash-links">
         <button type="button" className="crease-quiet shrink-0 text-sm" onClick={(e) => requestExpandedMode(e.nativeEvent, "maker")}>

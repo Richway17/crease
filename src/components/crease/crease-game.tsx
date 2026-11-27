@@ -466,7 +466,7 @@ export function CreaseGame({
 
       <div className="flex min-h-12 flex-col justify-center gap-1">
         {solved ? null : (
-          <p className="text-lg font-bold leading-snug text-fg">
+          <p className="text-lg font-bold leading-snug text-fg" aria-live={coach ? "polite" : undefined}>
             {coach ? coach({ pairs: pairs.length, pin: pin !== null, holding, tool }) : holding ? "The counts hold." : "One pin breaks the mirror."}
           </p>
         )}

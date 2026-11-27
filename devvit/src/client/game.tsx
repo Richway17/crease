@@ -10,9 +10,13 @@ function Game() {
   const [today, setToday] = useState<Today | null>(null);
   const [failed, setFailed] = useState(false);
   const [making, setMaking] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    fetchToday().then(setToday).catch(() => setFailed(true));
-  }, []);
+    setFailed(false);
+    fetchToday()
+      .then(setToday)
+      .catch(() => setFailed(true));
+  }, [attempt]);
   return (
     <main className="mx-auto flex min-h-full w-full max-w-lg flex-col px-4 pt-5 pb-10">
       {making ? (
@@ -29,7 +33,14 @@ function Game() {
           )}
         </WithPractice>
       ) : (
-        <p className="mt-24 text-center text-sm font-semibold text-muted">{failed ? "The sheet did not load. Close and open the post again." : "Unfolding today's sheet…"}</p>
+        <div className="mt-24 flex flex-col items-center gap-4 text-center" aria-live="polite">
+          <p className="text-base font-semibold text-muted">{failed ? "The sheet didn't load. Check your connection and try again." : "Unfolding today's sheet…"}</p>
+          {failed ? (
+            <button type="button" className="crease-primary max-w-60" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </button>
+          ) : null}
+        </div>
       )}
     </main>
   );
