@@ -3,6 +3,7 @@
 **A daily folded-sheet puzzle for Reddit.** Match the window counts and the sheet opens to a small picture and one line of writing.
 
 - Play on Reddit: [r/CreaseDaily_dev](https://www.reddit.com/r/CreaseDaily_dev/) · App: [developers.reddit.com/apps/halfsheet-daily](https://developers.reddit.com/apps/halfsheet-daily)
+- Demo post (the required public post in a sub under 200 members): [Halfsheet No. 5 · 26 Nov](https://www.reddit.com/r/CreaseDaily_dev/comments/1y6ccn9/halfsheet_no_5_26_nov/). The next day's sheet, [No. 6 · 27 Nov](https://www.reddit.com/r/CreaseDaily_dev/comments/1y6fbh5/halfsheet_no_6_27_nov/), already has a comment on the line and a [player sheet](https://www.reddit.com/r/CreaseDaily_dev/comments/1y6hf6j/player_sheet_by_urichwa_y_27_nov/) — *Lamp at dusk* by u/Richwa_y.
 - Web build (same game, no Reddit features): [crease-richway2.vercel.app](https://crease-richway2.vercel.app)
 - 40-second demo: VIDEO_LINK_HERE
 
@@ -34,7 +35,7 @@ The Devvit app in [`devvit/`](devvit/) runs the game inside posts:
 
 - **One post a day** at 00:01 UTC, flaired `No. N`, plus a pinned comment that asks people to talk about the line, not the cuts.
 - **Feed card**: today's folded sheet, the cut count, how many people have opened it, and your opened sheet once you've solved it.
-- **Make a sheet**: anyone can draw a puzzle (one a day). The app accepts it only if the counts have exactly one answer, then posts it from the maker's account with flair `Player sheet`. Solvers see the counts only.
+- **Make a sheet**: anyone can draw a puzzle (one a day). The app accepts it only if the counts have exactly one answer, then posts it from the maker's account with flair `Player sheet`. Solvers see the counts only. Example: [Lamp at dusk](https://www.reddit.com/r/CreaseDaily_dev/comments/1y6hf6j/player_sheet_by_urichwa_y_27_nov/) by u/Richwa_y.
 - **From the sub**: each daily post links yesterday's most-played player sheet (solves plus comments; on a tie, the earliest post wins).
 - **Join**: after solving, a quiet button subscribes you to the sub for tomorrow's sheet. It only acts when pressed.
 - **Saves** follow your Reddit account across devices.
