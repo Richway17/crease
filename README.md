@@ -5,7 +5,7 @@
 - Play on Reddit: [r/CreaseDaily_dev](https://www.reddit.com/r/CreaseDaily_dev/) · App: [developers.reddit.com/apps/halfsheet-daily](https://developers.reddit.com/apps/halfsheet-daily)
 - Demo post (the required public post in a sub under 200 members): [Halfsheet No. 5 · 26 Nov](https://www.reddit.com/r/CreaseDaily_dev/comments/1y6ccn9/halfsheet_no_5_26_nov/). The next day's sheet, [No. 6 · 27 Nov](https://www.reddit.com/r/CreaseDaily_dev/comments/1y6fbh5/halfsheet_no_6_27_nov/), already has a comment on the line and a [player sheet](https://www.reddit.com/r/CreaseDaily_dev/comments/1y6hf6j/player_sheet_by_urichwa_y_27_nov/) — *Lamp at dusk* by u/Richwa_y.
 - Web build (same game, no Reddit features): [crease-richway2.vercel.app](https://crease-richway2.vercel.app)
-- 40-second demo: VIDEO_LINK_HERE
+- 40-second demo: https://youtu.be/ftGkbf1jZjA
 
 ![Mid-solve, the opened Lighthouse sheet, and the sheet maker](docs/hero.png)
 
