@@ -4,6 +4,9 @@
 
 - Play on Reddit: [r/CreaseDaily_dev](https://www.reddit.com/r/CreaseDaily_dev/) · App: [developers.reddit.com/apps/halfsheet-daily](https://developers.reddit.com/apps/halfsheet-daily)
 - Web build (same game, no Reddit features): [crease-richway2.vercel.app](https://crease-richway2.vercel.app)
+- 40-second demo: VIDEO_LINK_HERE
+
+![Mid-solve, the opened Lighthouse sheet, and the sheet maker](docs/hero.png)
 
 ## The idea
 
@@ -23,9 +26,11 @@ First-time players get a three-tap **practice sheet** (3 × 4) that teaches the 
 
 Every sheet is checked by a solver to have exactly one answer, so it can always be worked out from the counts, without guessing.
 
-## On Reddit
+## What's Reddit-native
 
 The Devvit app in [`devvit/`](devvit/) runs the game inside posts:
+
+<img src="docs/feed-card.png" alt="The feed card: today's folded sheet, cut count, opened count, and yesterday's player pick" width="390">
 
 - **One post a day** at 00:01 UTC, flaired `No. N`, plus a pinned comment that asks people to talk about the line, not the cuts.
 - **Feed card**: today's folded sheet, the cut count, how many people have opened it, and your opened sheet once you've solved it.
