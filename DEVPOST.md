@@ -14,7 +14,7 @@ A daily folded-sheet puzzle for Reddit. Match the window counts and the paper tu
 - **Later activity (same sub):** [No. 6 · 27 Nov](https://www.reddit.com/r/CreaseDaily_dev/comments/1y6fbh5/halfsheet_no_6_27_nov/) has a comment on the line; example player sheet [Lamp at dusk](https://www.reddit.com/r/CreaseDaily_dev/comments/1y6hf6j/player_sheet_by_urichwa_y_27_nov/) by u/Richwa_y
 - **Test subreddit (public, under 200 members):** https://www.reddit.com/r/CreaseDaily_dev/
 - **Repository (optional):** https://github.com/Richway17/crease
-- **Video (optional, under 1 minute):** https://youtu.be/ftGkbf1jZjA — upload `video2/halfsheet-demo-v3.mp4` (38 s, 1920×1080; real Reddit footage of No. 6 and a comment on the line is already in the slot). Placeholder until the file is on YouTube or Vimeo.
+- **Video (under 1 minute):** https://youtu.be/ftGkbf1jZjA (38 s demo with real Reddit footage).
 - **README:** `devvit/README.md` (app root) and `README.md` (repo root)
 
 ## About the project
